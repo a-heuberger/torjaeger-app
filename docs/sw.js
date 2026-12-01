@@ -1,9 +1,9 @@
 /* Offline-Hülle der Web-App: Netz zuerst (neue Fassungen kommen sofort an), ohne Netz die zuletzt gemerkte Fassung.
    Die Daten selbst liegen nicht hier, sondern im Zwischenspeicher von Firestore.
    Die Schriften stehen schon in der Hülle: Beim allerersten Laden ist der Service Worker noch nicht aktiv, was die Seite dabei lädt, würde sonst nie gemerkt. */
-const CACHE = 'torjaeger-b414d53af95e';
-const SHELL = ['./', 'index.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
-const FONTS = ["fonts/barlow-condensed-latin-600-normal.woff2","fonts/barlow-condensed-latin-700-italic.woff2","fonts/barlow-condensed-latin-700-normal.woff2","fonts/barlow-condensed-latin-800-italic.woff2","fonts/barlow-condensed-latin-800-normal.woff2","fonts/barlow-condensed-latin-900-italic.woff2","fonts/barlow-latin-500-normal.woff2","fonts/barlow-latin-600-normal.woff2","fonts/barlow-latin-700-normal.woff2"];
+const CACHE = 'torjaeger-a0ac1403ae01';
+const SHELL = ['./', 'index.html', 'lupen.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+const FONTS = ["fonts/atkinson-hyperlegible-latin-400-normal.woff2","fonts/atkinson-hyperlegible-latin-700-normal.woff2","fonts/baloo-2-latin-600-normal.woff2","fonts/baloo-2-latin-700-normal.woff2","fonts/baloo-2-latin-800-normal.woff2","fonts/barlow-condensed-latin-600-normal.woff2","fonts/barlow-condensed-latin-700-italic.woff2","fonts/barlow-condensed-latin-700-normal.woff2","fonts/barlow-condensed-latin-800-italic.woff2","fonts/barlow-condensed-latin-800-normal.woff2","fonts/barlow-condensed-latin-900-italic.woff2","fonts/barlow-latin-500-normal.woff2","fonts/barlow-latin-600-normal.woff2","fonts/barlow-latin-700-normal.woff2","fonts/caveat-latin-600-normal.woff2"];
 self.addEventListener('install', e => {
   /* Die Hülle muss ganz ankommen; eine fehlende Schrift soll die Installation nicht verhindern. */
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL).then(() => Promise.all(FONTS.map(f => c.add(f).catch(() => { /* kommt beim nächsten Laden */ }))))).then(() => self.skipWaiting()));

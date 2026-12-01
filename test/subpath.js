@@ -54,7 +54,7 @@ server.on('connection', s => { sockets.add(s); s.on('close', () => sockets.delet
 
   const cached = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) { const c = await caches.open(k); out.push(...(await c.keys()).map(r => new URL(r.url).pathname)); } return out; });
   const nFonts = fs.readdirSync(path.join(ROOT, 'fonts')).length;
-  ok('Hülle ist gemerkt: Seite, Firebase-Skript, Manifest, Symbole', ['', 'index.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'].every(f => cached.includes(PREFIX + f)));
+  ok('Hülle ist gemerkt: Seite, Lernspiel, Firebase-Skript, Manifest, Symbole', ['', 'index.html', 'lupen.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'].every(f => cached.includes(PREFIX + f)));
   ok('alle ' + nFonts + ' Schriften sind schon beim Installieren gemerkt', cached.filter(p => p.startsWith(PREFIX + 'fonts/')).length === nFonts, cached.filter(p => p.startsWith(PREFIX + 'fonts/')).length + ' gemerkt');
   const f1 = await page.evaluate(async () => { await document.fonts.ready; const a = [...document.fonts]; return { loaded: a.filter(f => f.status === 'loaded').length, error: a.filter(f => f.status === 'error').length }; });
   ok('Schriften laden aus dem Unterpfad', f1.loaded >= 1 && f1.error === 0, JSON.stringify(f1));
@@ -83,6 +83,13 @@ server.on('connection', s => { sockets.add(s); s.on('close', () => sockets.delet
   ok('ohne Netz neu geladen: App kommt aus dem Zwischenspeicher', off.gate);
   ok('ohne Netz: Schriften kommen aus dem Zwischenspeicher, keine Fehler', off.loaded >= 1 && off.error === 0, JSON.stringify(off));
   ok('ohne Netz: Konsole bleibt sauber', cons.length === 0, cons.join(' | '));
+
+  // Lernspiel ohne Netz: kommt aus dem Zwischenspeicher, mit seinen Schriften, ohne Verstoß gegen seine Sicherheitsrichtlinie
+  await page.goto(BASE + 'lupen.html', { waitUntil: 'load' });
+  const lu = await page.evaluate(async () => { await Promise.all(['700 20px "Baloo 2"', '400 16px "Atkinson Hyperlegible"', '600 20px Caveat'].map(f => document.fonts.load(f))); const a = [...document.fonts]; return { h1: (document.querySelector('h1') || {}).textContent, agent: (document.querySelector('.agent h2') || {}).textContent, loaded: a.filter(f => f.status === 'loaded').length, error: a.filter(f => f.status === 'error').length }; });
+  ok('ohne Netz: Lupen-Agentur startet (allein geöffnet, Agent Ben)', lu.h1 === 'Lupen-Agentur' && lu.agent === 'Agent Ben', JSON.stringify(lu));
+  ok('ohne Netz: Schriften der Lupen-Agentur aus dem Zwischenspeicher, keine Fehler', lu.loaded >= 3 && lu.error === 0, JSON.stringify(lu));
+  ok('ohne Netz: Lupen-Agentur ohne Konsolenfehler', cons.length === 0, cons.join(' | '));
 
   await b.close();
   console.log(bad ? '\n' + bad + ' FEHLER' : '\nalles ok');

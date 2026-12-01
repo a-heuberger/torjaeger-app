@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WUfG2uQIbPgDwxaR7BIilJhm2UQRl0LhHssriiBqHEw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com; font-src 'self'; connect-src 'self' https://firestore.googleapis.com wss://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dmprdXd0P/nO05um6CbbRyeNMeb6LV1wLQW3T/TdlMg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com; font-src 'self'; connect-src 'self' https://firestore.googleapis.com wss://firestore.googleapis.com; frame-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Torjäger</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#06110b">
@@ -836,6 +836,22 @@ p.mode-note { padding: 0 4px; margin: -4px 0 -2px; color: var(--ink-3); }
 .boss-def { position: absolute; top: -23px; width: 46px; margin-left: -23px; }
 .boss-def svg { display: block; width: 46px; height: 46px; }
 
+/* Lupen-Agentur: Karte auf „Heute“ und Vollbild mit dem Lernspiel. Das Spiel läuft als lupen.html in einem iframe mit eigenem CSS:
+   Seine Stile wirken nicht auf die App und umgekehrt. Es nutzt sein dunkles Aussehen (Tafel), passend zur App, die nur dunkel ist. */
+.lupen-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 14px 16px; text-align: left; color: var(--ink); font: inherit; }
+.lupen-card .lc-ico { font-size: 34px; line-height: 1; }
+.lupen-card .lc-tx { display: grid; gap: 3px; min-width: 0; }
+.lupen-card .lc-tx b { font: 800 italic 21px/1.05 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
+.lupen-card small { color: var(--ink-2); font-size: 14px; }
+.lupen-card .lc-wait { color: var(--gold); font-size: 14px; font-weight: 700; }
+.lupen-card .lc-cnt { display: inline-flex; align-items: center; gap: 6px; font: 900 24px/1 var(--f-display); }
+.lupen-card .lc-cnt svg { width: 22px; height: 22px; }
+.lupen-ov { position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column; background: #15221e; padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.lupen-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.lupen-bar b { font: 900 italic 20px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.lupen-bar .btn svg { width: 18px; height: 18px; }
+.lupen-frame { flex: 1; display: block; width: 100%; min-height: 0; border: 0; background: #15221e; }
+
 </style>
 <script src="firebase.js"></script>
 </head>
@@ -844,6 +860,7 @@ p.mode-note { padding: 0 4px; margin: -4px 0 -2px; color: var(--ink-3); }
 <div id="app"><div class="boot"><p>Aufstellung wird geladen …</p></div></div>
 <div id="banner" aria-live="polite"></div>
 <div id="layer"></div>
+<div id="lupen"></div>
 <div id="celeb"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
@@ -1171,7 +1188,7 @@ function accountNow(S, today) {
 /* ---------- Ein Tag ---------- */
 function evalDay(S, ds) {
   const day = S.days[ds] || {};
-  const r = { ds, off: false, joker: false, items: [], max: 0, gain: 0, plus: 0, plusN: 0, minus: 0, rival: 0, freeNo: 0, open: 0, ok: 0, bad: 0, na: 0, appN: 0, bonusDone: 0, judged: 0, hasData: false, result: 'none', perfect: false, complete: false, entries: [], yellow: 0, red: 0, fair: 0, redAll: false, redMinus: 0, locked: false };
+  const r = { ds, off: false, joker: false, items: [], max: 0, gain: 0, plus: 0, plusN: 0, lupen: 0, minus: 0, rival: 0, freeNo: 0, open: 0, ok: 0, bad: 0, na: 0, appN: 0, bonusDone: 0, judged: 0, hasData: false, result: 'none', perfect: false, complete: false, entries: [], yellow: 0, red: 0, fair: 0, redAll: false, redMinus: 0, locked: false };
   if (day.off) { r.off = true; r.joker = !!day.joker; r.result = 'off'; return r; }
   const m = day.m || {};
   let gain = 0;
@@ -1195,7 +1212,8 @@ function evalDay(S, ds) {
     r.freeNo = led.freeNo;
     r.rival += led.rivalFree;                      // eigene „Kein Tor“-Gründe zählen wie eine nicht geschaffte Aufgabe
   }
-  r.gain = gain + r.plus;                          // alle Tore des Tages ohne Abzug: Das zeigt die Übersicht
+  r.lupen = lupenOn(S, ds);                        // Lupen-Tore aus dem Lernspiel, die auf diesen Tag gebucht sind
+  r.gain = gain + r.plus + r.lupen;                // alle Tore des Tages ohne Abzug: Das zeigt die Übersicht
   if (led && led.redHit && redTakesDay(ds)) {      // Rot nimmt alle Tore des Tages, danach gibt es an dem Tag keine Tore mehr
     r.redAll = true; r.locked = true; r.redMinus = r.gain; r.minus += r.gain;
   }
@@ -1224,7 +1242,7 @@ function evalWeek(S, mon) {
    total = alle Tore (Aufgaben, eigene Gründe, Bonus-Tore der Sticker): Das zeigt die Übersicht und danach richten sich die Sticker-Tüten.
    minus = Abzug durch Gelbe und Rote Karten, score = total − minus: Danach richten sich die Ziele und der Fang. */
 function computeStats(S, today) {
-  const dates = Object.keys(S.days).filter(d => d <= today).sort();
+  const dates = Array.from(new Set(Object.keys(S.days).concat(lupenDays(S)))).filter(d => d <= today).sort();   // auch Tage, an denen nur ein Lupen-Tor steht
   let days = 0, perfect = 0, bonusDone = 0, extras = 0, cur = 0, best = 0, yellows = 0, reds = 0, minus = 0;
   for (const ds of dates) {
     const e = evalDay(S, ds);
@@ -1346,8 +1364,65 @@ function playUse(S, today, kind, secs) {
 }
 const fmtMinSec = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + pad2(s % 60); };
 
+/* ---------- Lupen-Agentur (Lernspiel, lupen.html) ----------
+   Ein Tor gibt es für 30 richtige Antworten auf „leicht“, 20 auf „normal“, 10 auf „knifflig“ (Anreiz für die schweren Aufgaben; Wunsch
+   vom 01.12.2026). Es zählt die Stufe beim Antworten, in allen Aufträgen und im Mathe-Babo, auch im zweiten Anlauf. Gerechnet wird in
+   Einheiten, damit sich Stufen mischen: 60 Einheiten = 1 Tor, eine richtige Antwort bringt leicht 2, normal 3, knifflig 6. Keine Uhr, keine Spielzeit.
+   Der Spielstand liegt im geteilten Speicher (cfg/lupen: units = Einheiten, right = richtige Antworten). Wie viele Tore verdient sind,
+   folgt allein aus dem Zähler: verdient = floor(units / 60). Jedes Lupen-Tor n hat genau ein Dokument lupentore/<n> = { n, ds, ts }. Feste Nummer = feste Adresse:
+   Zwei Geräte, Neuladen oder ein Offline-Start schreiben höchstens dasselbe Dokument noch einmal, ein Tor kann nie doppelt zählen.
+   Ein Lupen-Tor zählt an seinem Tag wie jedes andere Tor (Übersicht, Ziele, Sticker-Tüten, Spielzeit am Folgetag).
+   Rote Karte: Ist heute Rot (oder Spielfrei/Joker), wird nichts gebucht. Das Tor wartet (verdient, aber noch ohne Dokument) und
+   wird am nächsten Tag gebucht, an dem es zählen kann. Ein schon gebuchtes Lupen-Tor nimmt Rot mit, wie alle Tore des Tages.
+   Wird ein Tag nachträglich spielfrei, zählt sein Lupen-Tor dort nicht mehr: Es wartet wieder und wird auf heute umgebucht. */
+const LUPEN_UNITS = 60;
+const LUPEN_W = { leicht: 2, normal: 3, knifflig: 6 };
+const LUPEN_NEED = { leicht: 30, normal: 20, knifflig: 10 };
+const LUPEN_LEVELS = ['leicht', 'normal', 'knifflig'];
+function normLupen(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const int = v => Math.max(0, Math.min(10000000, Math.round(+v) || 0));
+  const seen = {}, rules = {};
+  Object.keys(o.seen || {}).forEach(k => { if (/^[a-z]{1,3}\d{1,3}$/.test(k) && o.seen[k]) seen[k] = 1; });
+  Object.keys(o.rules || {}).forEach(k => { const r = o.rules[k]; if (/^[a-z]{2,20}$/.test(k) && r && typeof r === 'object') rules[k] = { ok: int(r.ok), fail: int(r.fail) }; });
+  return {
+    name: String(o.name == null ? '' : o.name).slice(0, 14), level: LUPEN_LEVELS.indexOf(o.level) >= 0 ? o.level : 'normal',
+    pts: int(o.pts), right: int(o.right), units: int(o.units), seen, rules, rounds: int(o.rounds), babo: { ok: int(o.babo && o.babo.ok), fail: int(o.babo && o.babo.fail) },
+  };
+}
+/* Neuer Stand (vom Spiel oder von einem anderen Gerät): Er gilt, nur die Zähler (Einheiten, richtige Antworten) gehen nie zurück. */
+function mergeLupen(cur, next) {
+  const n = normLupen(next), c = cur ? normLupen(cur) : null;
+  if (c) { n.units = Math.max(n.units, c.units); n.right = Math.max(n.right, c.right); }
+  return n;
+}
+const lupenEarned = lupen => Math.min(5000, Math.floor(normLupen(lupen).units / LUPEN_UNITS));
+/* Wie viele richtige Antworten auf der gewählten Stufe bis zum nächsten Tor fehlen. */
+const lupenToNext = lupen => { const l = normLupen(lupen); return Math.ceil((LUPEN_UNITS - (l.units % LUPEN_UNITS)) / LUPEN_W[l.level]); };
+const lupenList = S => Object.keys(S.lupenT || {}).map(k => S.lupenT[k]).filter(t => t && t.ds);
+const lupenDays = S => lupenList(S).map(t => t.ds);
+const lupenOn = (S, ds) => lupenList(S).filter(t => t.ds === ds).length;
+/* Zählt ein Lupen-Tor an diesem Tag? Nicht an Spielfrei- und Joker-Tagen (dort zählt nichts). */
+const lupenDayCounts = (S, ds) => { const d = S.days[ds]; return !(d && d.off); };
+/* Verdiente Lupen-Tore ohne gültige Buchung (Nummern). */
+function lupenDue(S) {
+  const T = S.lupenT || {}, out = [], n = lupenEarned(S.lupen);
+  for (let i = 1; i <= n; i++) { const t = T[i]; if (!t || !t.ds || !lupenDayCounts(S, t.ds)) out.push(i); }
+  return out;
+}
+/* Warum heute nicht gebucht werden kann: 'red' (nach Rot keine Tore mehr), 'off' (Spielfrei/Joker) oder null. */
+function lupenBlock(S, today) { const e = evalDay(S, today); return e.off ? 'off' : e.locked ? 'red' : null; }
+/* Bucht alle fälligen Lupen-Tore auf heute. Liefert die gebuchten Nummern (leer: nichts zu tun oder heute gesperrt). */
+function lupenBook(S, today, ts) {
+  const due = lupenDue(S);
+  if (!due.length || lupenBlock(S, today)) return [];
+  S.lupenT = Object.assign({}, S.lupenT);
+  due.forEach(n => { S.lupenT[n] = { n, ds: today, ts: ts || 0 }; });
+  return due;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { fmtEUR, fmtPlain, parseMoney, kontoBalance, kontoList, genitive, STICKER_FACT, factOf, WD_SHORT, WD_LONG, MONTHS_SHORT, fmtDate, parseDate, addDays, dowOf, mondayOf, todayStr, daysBetween, isoWeek, defaultCfg, migrateCfg, normGoals, normProg, taskSub, goalReached, goalList, nextGoal, rewardMoney, LADDER, ladderText, RARITY, RAR_ORDER, RAR_WEIGHT, PTS_PER_TOR, STICKERS, STICKER_BY, rarOf, stickerPoints, stickerBonus, pickSticker, packsLeft, tasksOn, RED_DAY_FROM, redTakesDay, YELLOW_DAYS, YELLOW_EXPIRY_FROM, buildLedger, ledgerOf, touch, accountNow, evalDay, evalWeek, computeStats, milestones, coachAdvice, PLAY_FROM_HOUR, GAME_IDS, BONUS_GAMES, playBudget, normPlay, mergePlay, playRecord, playState, playUse, fmtMinSec };
+  module.exports = { fmtEUR, fmtPlain, parseMoney, kontoBalance, kontoList, genitive, STICKER_FACT, factOf, WD_SHORT, WD_LONG, MONTHS_SHORT, fmtDate, parseDate, addDays, dowOf, mondayOf, todayStr, daysBetween, isoWeek, defaultCfg, migrateCfg, normGoals, normProg, taskSub, goalReached, goalList, nextGoal, rewardMoney, LADDER, ladderText, RARITY, RAR_ORDER, RAR_WEIGHT, PTS_PER_TOR, STICKERS, STICKER_BY, rarOf, stickerPoints, stickerBonus, pickSticker, packsLeft, tasksOn, RED_DAY_FROM, redTakesDay, YELLOW_DAYS, YELLOW_EXPIRY_FROM, buildLedger, ledgerOf, touch, accountNow, evalDay, evalWeek, computeStats, milestones, coachAdvice, PLAY_FROM_HOUR, GAME_IDS, BONUS_GAMES, playBudget, normPlay, mergePlay, playRecord, playState, playUse, fmtMinSec, LUPEN_UNITS, LUPEN_W, LUPEN_NEED, normLupen, mergeLupen, lupenEarned, lupenToNext, lupenDays, lupenOn, lupenDue, lupenBlock, lupenBook };
 }
 
 /* ============ Grafik: Ball, Pokal, Wappen, Karten, Icons, Angel-Szene ============ */
@@ -1871,12 +1946,13 @@ const FX = (function () {
    Dokumente: cfg/main (Einstellungen) · cfg/progress (Feiern, Eingelöstes, Saisons) · days/<JJJJ-MM-TT> (ein Tag)
    · cfg/play (Spielzeit der Minispiele heute, siehe playState in logic.js)
    · konto/<id> (eine Buchung auf dem Guthabenkonto; je Buchung ein Dokument, damit zwei Geräte sich nie überschreiben).
+   · cfg/lupen (Spielstand der Lupen-Agentur) · lupentore/<n> (Lupen-Tor Nummer n: { n, ds, ts }; feste Nummer, siehe lupenBook in logic.js).
    Eigene Änderungen gehen sofort in den Speicher S und werden gebündelt, eines nach dem anderen, geschrieben.
    Das Echo der eigenen Schreibvorgänge wird erkannt und ignoriert, damit es keine Eingaben überschreibt. */
 const LS_KEY = 'torj-local-v2';
 /* noAccess: Die Seite läuft in Claude, bekommt aber keinen Zugriff auf den gemeinsamen Speicher (nicht angemeldet, nicht freigegeben). */
 /* cloud: Web-App mit Firestore (siehe cloud.js). gate: Sperrseite statt Spiel (nolink, denied, sdk, offline). cred: Zugangsdaten dieses Geräts. */
-const Store = { mode: 'boot', db: null, pend: {}, recent: {}, timers: {}, subs: [], lsOk: false, readyTimer: 0, migrated: false, noAccess: false, cloud: false, gate: null, cred: null, fs: null };
+const Store = { mode: 'boot', db: null, pend: {}, recent: {}, timers: {}, subs: [], lsOk: false, readyTimer: 0, migrated: false, noAccess: false, cloud: false, gate: null, cred: null, fs: null, lupenLive: false };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const jclone = o => JSON.parse(JSON.stringify(o));
 const isEmptyDay = d => !d || (!d.off && (!d.m || !Object.keys(d.m).length) && (!d.ev || !d.ev.length));
@@ -1885,6 +1961,8 @@ function docBody(key) {
   if (key === 'cfg/main') return jclone(S.cfg);
   if (key === 'cfg/progress') return jclone(S.prog);
   if (key === 'cfg/play') return S.play ? jclone(S.play) : null;
+  if (key === 'cfg/lupen') return S.lupen ? jclone(S.lupen) : null;
+  if (key.indexOf('lupentore/') === 0) { const t = (S.lupenT || {})[key.slice(10)]; return t ? jclone(t) : null; }
   if (key.indexOf('konto/') === 0) { const e = S.konto[key.slice(6)]; return e ? jclone(e) : null; }
   const d = S.days[key.slice(5)];
   return d && !isEmptyDay(d) ? jclone(d) : null;
@@ -1893,6 +1971,8 @@ function assignDoc(key, data) {
   if (key === 'cfg/main') { Store.migrated = !!(data && (data.v || 0) < 4); S.cfg = migrateCfg(data, U.today); }
   else if (key === 'cfg/progress') S.prog = normProg(data);
   else if (key === 'cfg/play') S.play = data ? mergePlay(S.play, data) : S.play;      // Verbrauchtes bleibt verbraucht, auch wenn ein anderes Gerät weniger kennt
+  else if (key === 'cfg/lupen') S.lupen = data ? mergeLupen(S.lupen, data) : null;      // der Zähler richtiger Antworten geht nie zurück
+  else if (key.indexOf('lupentore/') === 0) { const id = key.slice(10); S.lupenT = Object.assign({}, S.lupenT); if (data) S.lupenT[id] = data; else delete S.lupenT[id]; }
   else if (key.indexOf('konto/') === 0) { const id = key.slice(6); if (data) S.konto[id] = data; else delete S.konto[id]; }
   else { const ds = key.slice(5); if (data) S.days[ds] = data; else delete S.days[ds]; }
   markChanged();
@@ -1903,7 +1983,7 @@ const isEcho = (key, json) => (Store.recent[key] || []).indexOf(json) >= 0;
 /* ---- lokal ---- */
 function lsLoad() { try { const j = localStorage.getItem(LS_KEY); return j ? JSON.parse(j) : null; } catch (e) { return null; } }
 function lsSave() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify({ cfg: S.cfg, prog: S.prog, days: S.days, konto: S.konto, play: S.play || null })); return true; } catch (e) { return false; }
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ cfg: S.cfg, prog: S.prog, days: S.days, konto: S.konto, play: S.play || null, lupen: S.lupen || null, lupenT: S.lupenT || {} })); return true; } catch (e) { return false; }
 }
 
 /* ---- schreiben ---- */
@@ -1967,19 +2047,21 @@ function remoteDays(snap) {
   return changed;
 }
 
-function remoteKonto(snap) {
+/* Sammlungen mit einem Dokument je Eintrag (konto/<id>, lupentore/<n>). */
+function remoteCol(col, snap) {
   let changed = false;
   snap.docChanges().forEach(c => {
-    const id = c.doc.id, key = 'konto/' + id;
+    const id = c.doc.id, key = col + '/' + id;
     if (busy(key)) return;
     const data = c.type === 'removed' ? null : jclone(c.doc.data()), json = JSON.stringify(data);
     if (isEcho(key, json)) return;
     if (JSON.stringify(docBody(key)) === json) return;
-    if (!data && !S.konto[id]) return;
+    if (!data && docBody(key) === null) return;
     assignDoc(key, data); changed = true;
   });
   return changed;
 }
+const remoteKonto = snap => remoteCol('konto', snap);
 
 /* ---- Start ---- */
 function ready() {
@@ -1991,7 +2073,7 @@ function initLocal(note) {
   Store.subs.forEach(u => { try { u(); } catch (e) { /* schon beendet */ } }); Store.subs = [];
   Store.mode = 'local';
   const d = lsLoad();
-  if (d) { Store.migrated = !!(d.cfg && (d.cfg.v || 0) < 4); S.cfg = migrateCfg(d.cfg, U.today); S.prog = normProg(d.prog); S.days = d.days || {}; S.konto = d.konto || {}; S.play = d.play || null; U.hasCfg = !!d.cfg; markChanged(); }
+  if (d) { Store.migrated = !!(d.cfg && (d.cfg.v || 0) < 4); S.cfg = migrateCfg(d.cfg, U.today); S.prog = normProg(d.prog); S.days = d.days || {}; S.konto = d.konto || {}; S.play = d.play || null; S.lupen = d.lupen || null; S.lupenT = d.lupenT || {}; U.hasCfg = !!d.cfg; markChanged(); }
   else U.hasCfg = false;
   Store.lsOk = Store.noAccess && !U.hasCfg ? false : lsSave();         // ohne Zugriff und ohne eigenen Stand nichts anlegen: sonst käme beim nächsten Öffnen ein leeres Spiel statt der Erklärung
   if (note) toast(note, 'warn');
@@ -2022,6 +2104,8 @@ async function initStore() {
     Store.subs.push(db.collection('days').onSnapshot(s => { redraw(remoteDays(s)); got.days = true; step(); }, fail));
     Store.subs.push(db.collection('konto').onSnapshot(s => { redraw(remoteKonto(s)); got.konto = true; step(); }, fail));
     Store.subs.push(db.doc('cfg/play').onSnapshot(s => { redraw(remoteDoc('cfg/play', s)); }, () => { /* Spielzeit: ohne Lesen bleibt der Stand dieses Geräts */ }));
+    Store.subs.push(db.doc('cfg/lupen').onSnapshot(s => { remoteDoc('cfg/lupen', s); lupenSync(); }, () => { /* Lupen-Agentur: ohne Lesen bleibt der Stand dieses Geräts */ }));
+    Store.subs.push(db.collection('lupentore').onSnapshot(s => { redraw(remoteCol('lupentore', s)); lupenSync(); }, () => { /* wie oben */ }));
   } catch (e) { return initLocal('Die Verbindung zum Speicher klappt gerade nicht. Der Stand liegt vorerst nur auf diesem Gerät.'); }
   Store.readyTimer = setTimeout(() => { if (!U.ready) ready(); }, 7000);
 }
@@ -2032,7 +2116,7 @@ async function initStore() {
    Der Link wird einmal pro Gerät geöffnet oder eingefügt; danach liegt er im lokalen Speicher dieses Geräts.
    Die Daten liegen unter families/<Familiencode>/… in Firestore. Die Sicherheitsregeln lassen nur diesen einen Pfad zu,
    wer den Code nicht kennt, kommt an nichts heran. Der Code steht nie im Quelltext und nie im Repo.
-   Dokumente und Schnittstelle sind dieselben wie bei der Claude-Fassung (cfg/main, cfg/progress, days/<Datum>, konto/<id>);
+   Dokumente und Schnittstelle sind dieselben wie bei der Claude-Fassung (cfg/main, cfg/progress, cfg/play, cfg/lupen, days/<Datum>, konto/<id>, lupentore/<n>);
    der Adapter unten bildet die db-Schnittstelle von Claude auf Firestore ab, der Rest der App merkt den Unterschied nicht. */
 const CLOUD_KEY = 'torj-cloud-v1';
 const CODE_RE = /^[A-Z2-9]{16}$/;
@@ -2092,7 +2176,7 @@ function fsAdapter(FB, fs, code) {
         path,
         doc: id => api.doc(path + '/' + id),
         get: async () => { const s = await FB.getDocs(ref); return { docs: s.docs.map(snapDoc), size: s.size, empty: s.empty }; },
-        onSnapshot: (cb, err) => FB.onSnapshot(ref, s => cb({ docs: s.docs.map(snapDoc), docChanges: () => s.docChanges().map(c => ({ type: c.type, doc: snapDoc(c.doc) })) }), err),
+        onSnapshot: (cb, err, o) => FB.onSnapshot(ref, o && o.meta ? { includeMetadataChanges: true } : {}, s => cb({ docs: s.docs.map(snapDoc), fromCache: !!(s.metadata && s.metadata.fromCache), docChanges: () => s.docChanges().map(c => ({ type: c.type, doc: snapDoc(c.doc) })) }), err),
       };
     },
   };
@@ -2150,6 +2234,9 @@ async function initCloud() {
   Store.subs.push(db.collection('days').onSnapshot(s => { redraw(remoteDays(s)); got.days = true; step(); }, cloudFail));
   Store.subs.push(db.collection('konto').onSnapshot(s => { redraw(remoteKonto(s)); got.konto = true; step(); }, cloudFail));
   Store.subs.push(db.doc('cfg/play').onSnapshot(s => { redraw(remoteDoc('cfg/play', s)); }, cloudFail));
+  /* Lupen-Agentur: gebucht wird erst, wenn der Server die Liste der Lupen-Tore einmal bestätigt hat (nicht aus einem alten Zwischenspeicher heraus). */
+  Store.subs.push(db.doc('cfg/lupen').onSnapshot(s => { redraw(remoteDoc('cfg/lupen', s)); lupenSync(); }, cloudFail));
+  Store.subs.push(db.collection('lupentore').onSnapshot(s => { if (!s.fromCache) Store.lupenLive = true; redraw(remoteCol('lupentore', s)); lupenSync(); }, cloudFail, { meta: true }));
   Store.readyTimer = setTimeout(() => { if (!got.cfg && !Store.gate) cloudGate('offline'); }, 9000);
 }
 
@@ -2159,7 +2246,7 @@ const U = {
   weekOff: 0, fx: null, pop: false, editTask: null, last: Date.now(), celebQ: [], sheet: null, pin: '',
   bars: {}, fish: null, newSticker: null, muted: false, shots: [], ob: null, ex: null, kx: null, dayBanner: {},
 };
-let S = { cfg: defaultCfg(U.today), prog: normProg(), days: {}, konto: {}, play: null };
+let S = { cfg: defaultCfg(U.today), prog: normProg(), days: {}, konto: {}, play: null, lupen: null, lupenT: {} };
 let _st = null;
 const markChanged = () => { touch(S); _st = null; };
 const ST = () => _st || (_st = computeStats(S, U.today));
@@ -2362,7 +2449,8 @@ function extrasCard(e, ds, st) {
     else btns += '<button class="xbtn" data-act="extra-open" data-k="y">' + cardSVG('yellow', 30) + '<span>Gelb</span></button>' +
       '<button class="xbtn" data-act="extra-open" data-k="r"' + (e.red > 0 ? ' disabled' : '') + '>' + cardSVG('red', 30) + '<span>' + (e.red > 0 ? 'Rot (schon)' : 'Rot') + '</span></button></div>';
   }
-  const list = e.entries.length ? '<ul class="evs">' + e.entries.map(en => entryRow(en, ds)).join('') + '</ul>'
+  const lup = e.lupen ? '<li class="ev good"><span class="evi" aria-hidden="true">🔍</span><span class="evt">Lupen-Agentur<small>Richtige Antworten · ' + (e.lupen === 1 ? 'Tor' : 'Tore') + '</small></span><b class="evv">+' + e.lupen + '</b><span></span></li>' : '';
+  const list = e.entries.length || e.lupen ? '<ul class="evs">' + lup + e.entries.map(en => entryRow(en, ds)).join('') + '</ul>'
     : (U.unlocked ? '' : '<p class="hint">Noch keine Extras. Zeig, was du drauf hast!</p>');
   return '<section class="card extras" aria-label="Extras und Karten"><div class="sec-h"><h2>Extras &amp; Karten</h2><button class="btn btn-ghost btn-sm" data-act="rules">Regelbuch</button></div>' + btns + list + '</section>';
 }
@@ -2408,6 +2496,7 @@ function viewToday(st) {
   if (!e.off) h += extrasCard(e, ds, st);
   if (isToday && !e.off) h += nextGoalCard(st);
   if (isToday && S.cfg.games !== false) h += gamesCard();
+  if (isToday && window.__PWA__) h += lupenCard();
   h += installHint();
   return h;
 }
@@ -2434,6 +2523,17 @@ function gamesCard() {
     box('bon', p.bonusLeft, p.bonus, p.bonus ? (p.bonusLeft === p.bonus ? min(p.rival) : 'Noch ' + left(p.bonusLeft)) : '0 Minuten', 'Bonusspiele für ' + tore(p.rival) + ' des Gegners') +
     '</div><p class="hint pt-note">' + note + '</p>' +
     '<div class="gtiles">' + GAME_IDS.map(tile).join('') + '</div><div class="gbonus">' + BONUS_GAMES.map(tile).join('') + '</div></section>';
+}
+/* Lupen-Agentur (Lernspiel, ohne Uhr): 1 Tor für 30/20/10 richtige Antworten (leicht/normal/knifflig). Öffnet das Spiel im Vollbild (lupen.html, siehe lupen-open). */
+function lupenCard() {
+  const tore = lupenEarned(S.lupen), lv = normLupen(S.lupen).level, next = lupenToNext(S.lupen);
+  const due = lupenDue(S).length, block = lupenBlock(S, U.today), one = due === 1;
+  const wait = !due ? '' : '<span class="lc-wait">' + (one ? 'Ein Lupen-Tor wartet' : due + ' Lupen-Tore warten') + ': ' +
+    (block === 'red' ? 'Nach der Roten Karte ' + (one ? 'zählt es' : 'zählen sie') + ' ab morgen.' : block === 'off' ? (one ? 'Es zählt' : 'Sie zählen') + ' am nächsten Spieltag.' : (one ? 'Es wird' : 'Sie werden') + ' gleich eingetragen.') + '</span>';
+  return '<div class="sec-h"><h2>Lupen-Agentur</h2><span class="hint">ohne Uhr</span></div>' +
+    '<button class="card lupen-card" data-act="lupen-open" aria-label="Lupen-Agentur öffnen"><span class="lc-ico" aria-hidden="true">🔍</span>' +
+    '<span class="lc-tx"><b>Genau lesen, Fälle lösen</b><small>1 Tor für 30 richtige Antworten auf Leicht, 20 auf Normal, 10 auf Knifflig. Auf ' + { leicht: 'Leicht', normal: 'Normal', knifflig: 'Knifflig' }[lv] + ' noch ' + next + ' bis zum nächsten.</small>' + wait + '</span>' +
+    '<span class="lc-cnt" role="img" aria-label="' + (tore === 1 ? '1 Lupen-Tor' : tore + ' Lupen-Tore') + '">' + ballSVG(22) + '<b>' + tore + '</b></span></button>';
 }
 /* Auf dem iPhone, solange die Seite noch in Safari läuft: wie sie auf den Home-Bildschirm kommt. */
 function installHint() {
@@ -2746,6 +2846,7 @@ function closeSheet() {
   const was = U.sheet;
   U.sheet = null; U.ob = null; U.ex = null; U.kx = null; document.body.classList.remove('noscroll');
   if (was === 'sheet-game') gameClosed();
+  if (was === 'lupen') lupenClosed();
 }
 ACT['sheet-close'] = () => { if (U.sheet === 'onboard') return; closeSheet(); };
 function confirmSheet(o, fn) {
@@ -3207,6 +3308,7 @@ function rulesHTML() {
     '<h3>Ziele</h3><p>Alle deine Tore zählen zusammen, abzüglich Minus. Bei den Erfolgen siehst du, was du bei welchem Stand bekommst und wie viele Tore noch fehlen. Beim letzten Ziel ist der große Fang an Land. Eine Belohnung, die du schon eingelöst hast, bleibt deine.</p>' +
     '<h3>Sticker</h3><p>Alle ' + c.packEvery + ' Tore gibt es eine Sticker-Tüte. Normale Sticker zählen 1 Punkt, seltene 2 und ultraseltene 5. Je ' + PTS_PER_TOR + ' Punkte ergeben 1 Tor.</p>' +
     '<h3>Minispiele</h3><p>Für jedes Tor bekommst du am nächsten Tag <b>1 Minute</b> für die Minispiele. Für jedes Tor des Gegners gibt es 1 Minute für die Bonusspiele <b>Endgegner</b> und <b>Meteoritenhagel</b>. Die sind am Anfang leicht und werden dann fast unschaffbar. Gespielt wird ab ' + PLAY_FROM_HOUR + ' Uhr. Was du an dem Tag nicht verspielst, verfällt. Bei Rot gibt es für die Tore des Tages keine Minuten.</p>' +
+    (window.__PWA__ ? '<h3>Lupen-Agentur</h3><p>In der Lupen-Agentur gibt es 1 Tor für <b>30 richtige Antworten auf Leicht, 20 auf Normal oder 10 auf Knifflig</b>. Stufen lassen sich mischen, auch Antworten im zweiten Anlauf zählen. Das Spiel hat keine Uhr und kostet keine Spielzeit. Nach einer Roten Karte wartet ein neues Lupen-Tor bis morgen, es geht nicht verloren.</p>' : '') +
     '<h3>Dein Konto</h3><p>Für gute Noten wird dir Geld gutgeschrieben. Abgezogen wird nur, wenn du dir etwas wünschst oder Geld ausgezahlt haben willst, mit deinem Ja. Nie als Strafe. Du siehst jederzeit, wie viel dir zusteht.</p>' +
     '<p>Wir haben dich lieb, egal wie das Spiel ausgeht.</p></div>' +
     '<button class="btn btn-ghost btn-block" data-act="sheet-close">Schließen</button>';
@@ -3380,12 +3482,15 @@ ACT['reset-ask'] = () => confirmSheet({ title: 'Alles zurücksetzen?', text: 'Al
 async function resetAll() {
   const ids = Object.keys(S.days);
   const kids = Object.keys(S.konto || {});
-  S.days = {}; S.konto = {}; S.cfg = defaultCfg(U.today); S.prog = normProg(); markChanged();
+  const lts = Object.keys(S.lupenT || {});
+  S.days = {}; S.konto = {}; S.cfg = defaultCfg(U.today); S.prog = normProg(); S.lupen = null; S.lupenT = {}; markChanged();
   U.unlocked = false; U.editTask = null; U.fish = 0; U.bars = {}; U.shots = []; U.celebQ = []; U.dayBanner = {}; U.hasCfg = false;
   try { localStorage.setItem('torj-fish', '0'); } catch (e) { /* nur Komfort */ }
   render();
   for (const id of ids) await flushKey('days/' + id);
   for (const id of kids) await flushKey('konto/' + id);
+  for (const id of lts) await flushKey('lupentore/' + id);
+  await flushKey('cfg/lupen');
   await flushKey('cfg/main'); await flushKey('cfg/progress');
   openOnboard();
 }
@@ -3416,6 +3521,7 @@ function tick() {
     const wasToday = U.date === U.today;
     U.today = t; if (wasToday) U.date = t;
     markChanged(); if (U.ready) render();
+    lupenSync();                                                         // ein wartendes Lupen-Tor (Rot gestern) zählt ab heute
   }
   const po = new Date().getHours() >= PLAY_FROM_HOUR;                  // um 14 Uhr gehen die Minispiele auf: Heute neu zeichnen
   if (U.playOpen !== undefined && po !== U.playOpen && U.ready && !U.sheet) render();
@@ -3426,6 +3532,47 @@ function afterLoad() {
   U.today = todayStr(); if (!S.days[U.date]) U.date = U.today;
   if (Store.migrated && !U.readonly && U.hasCfg) { Store.migrated = false; persist('cfg/main'); }     // Einstellungen aus älteren Fassungen einmal im neuen Format sichern
   if (!U.readonly && !U.hasCfg && !Store.noAccess) openOnboard();       // ohne Zugriff auf den gemeinsamen Stand wird nichts neu angelegt
+  lupenSync();
+}
+
+/* ---------- Lupen-Agentur (Lernspiel, lupen.html im iframe) ----------
+   Das Spiel holt sich über window.parent.__lupenBridge seinen Stand (cfg/lupen) und meldet jede Änderung zurück. Bei jedem neuen vollen Tor
+   (30/20/10 richtige Antworten je nach Stufe) ruft es window.lupenOnGoal auf, das bei uns goal() ist. Gebucht wird nie „ein Tor mehr“, sondern immer der Abgleich
+   verdiente Tore (aus dem Zähler) gegen vorhandene Dokumente lupentore/<n> (lupenBook in logic.js): Doppelt geht nicht. */
+function lupenSync() {
+  if (!U.ready || U.readonly || !U.hasCfg || Store.gate || Store.mode === 'boot' || (Store.cloud && !Store.lupenLive)) return 0;
+  const ds = U.today, b = snap(ds);
+  const got = lupenBook(S, ds, Date.now());
+  if (!got.length) return 0;
+  markChanged(); got.forEach(n => persist('lupentore/' + n));
+  U.lupenNew = (U.lupenNew || 0) + got.length;
+  if (U.sheet !== 'lupen') { render(); lupenBanner(); }
+  afterMutation(ds, b);
+  return got.length;
+}
+function lupenBanner() {
+  const n = U.lupenNew || 0; U.lupenNew = 0;
+  if (!n) return;
+  Snd.goal();
+  banner({ icon: ballSVG(34), title: n === 1 ? 'Lupen-Tor!' : n + ' Lupen-Tore!', sub: 'Für richtige Antworten in der Lupen-Agentur.', tone: 'lime', ms: 3600 });
+}
+const lupenBridge = {
+  load: () => { const s = normLupen(S.lupen); if (!s.name) s.name = String(S.cfg.name || 'Ben').slice(0, 14); return s; },
+  save: data => { if (U.readonly) return; S.lupen = mergeLupen(S.lupen, data); markChanged(); persist('cfg/lupen', 800); },
+  goal: () => { if (U.readonly) return; persist('cfg/lupen'); lupenSync(); },
+};
+ACT['lupen-open'] = () => {
+  const box = $('#lupen'); if (!box || U.sheet) return;
+  U.sheet = 'lupen'; U.lupenNew = 0; document.body.classList.add('noscroll');
+  box.innerHTML = '<div class="lupen-ov" role="dialog" aria-modal="true" aria-label="Lupen-Agentur"><div class="lupen-bar"><button class="btn btn-ghost btn-sm" data-act="lupen-close">' + IC.back + 'Zurück</button><b>Lupen-Agentur</b></div>' +
+    '<iframe class="lupen-frame" src="lupen.html" title="Lupen-Agentur"></iframe></div>';
+};
+ACT['lupen-close'] = () => { if (U.sheet === 'lupen') closeSheet(); };
+function lupenClosed() {
+  const box = $('#lupen'); if (box) box.innerHTML = '';
+  if (!U.readonly && S.lupen) persist('cfg/lupen');
+  lupenSync(); render(); lupenBanner();
+  if (lupenDue(S).length && lupenBlock(S, U.today) === 'red') toast('Dein Lupen-Tor wartet: Nach der Roten Karte zählt es ab morgen.');
 }
 
 /* ---------- Ereignisse ---------- */
@@ -3498,6 +3645,7 @@ function boot() {
     const f = localStorage.getItem('torj-fish'); if (f != null && !isNaN(+f)) U.fish = +f;
   } catch (e) { /* ohne Speicher geht es auch */ }
   Snd.setMuted(U.muted);
+  window.__lupenBridge = lupenBridge;
   FX.init(); bindEvents(); render();
   setInterval(tick, 20000);
   if (window.__PWA__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* ohne Offline-Hülle geht es auch */ });

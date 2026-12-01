@@ -4,7 +4,7 @@ const U = {
   weekOff: 0, fx: null, pop: false, editTask: null, last: Date.now(), celebQ: [], sheet: null, pin: '',
   bars: {}, fish: null, newSticker: null, muted: false, shots: [], ob: null, ex: null, kx: null, dayBanner: {},
 };
-let S = { cfg: defaultCfg(U.today), prog: normProg(), days: {}, konto: {}, play: null };
+let S = { cfg: defaultCfg(U.today), prog: normProg(), days: {}, konto: {}, play: null, lupen: null, lupenT: {} };
 let _st = null;
 const markChanged = () => { touch(S); _st = null; };
 const ST = () => _st || (_st = computeStats(S, U.today));
@@ -207,7 +207,8 @@ function extrasCard(e, ds, st) {
     else btns += '<button class="xbtn" data-act="extra-open" data-k="y">' + cardSVG('yellow', 30) + '<span>Gelb</span></button>' +
       '<button class="xbtn" data-act="extra-open" data-k="r"' + (e.red > 0 ? ' disabled' : '') + '>' + cardSVG('red', 30) + '<span>' + (e.red > 0 ? 'Rot (schon)' : 'Rot') + '</span></button></div>';
   }
-  const list = e.entries.length ? '<ul class="evs">' + e.entries.map(en => entryRow(en, ds)).join('') + '</ul>'
+  const lup = e.lupen ? '<li class="ev good"><span class="evi" aria-hidden="true">🔍</span><span class="evt">Lupen-Agentur<small>Richtige Antworten · ' + (e.lupen === 1 ? 'Tor' : 'Tore') + '</small></span><b class="evv">+' + e.lupen + '</b><span></span></li>' : '';
+  const list = e.entries.length || e.lupen ? '<ul class="evs">' + lup + e.entries.map(en => entryRow(en, ds)).join('') + '</ul>'
     : (U.unlocked ? '' : '<p class="hint">Noch keine Extras. Zeig, was du drauf hast!</p>');
   return '<section class="card extras" aria-label="Extras und Karten"><div class="sec-h"><h2>Extras &amp; Karten</h2><button class="btn btn-ghost btn-sm" data-act="rules">Regelbuch</button></div>' + btns + list + '</section>';
 }
@@ -253,6 +254,7 @@ function viewToday(st) {
   if (!e.off) h += extrasCard(e, ds, st);
   if (isToday && !e.off) h += nextGoalCard(st);
   if (isToday && S.cfg.games !== false) h += gamesCard();
+  if (isToday && window.__PWA__) h += lupenCard();
   h += installHint();
   return h;
 }
@@ -279,6 +281,17 @@ function gamesCard() {
     box('bon', p.bonusLeft, p.bonus, p.bonus ? (p.bonusLeft === p.bonus ? min(p.rival) : 'Noch ' + left(p.bonusLeft)) : '0 Minuten', 'Bonusspiele für ' + tore(p.rival) + ' des Gegners') +
     '</div><p class="hint pt-note">' + note + '</p>' +
     '<div class="gtiles">' + GAME_IDS.map(tile).join('') + '</div><div class="gbonus">' + BONUS_GAMES.map(tile).join('') + '</div></section>';
+}
+/* Lupen-Agentur (Lernspiel, ohne Uhr): 1 Tor für 30/20/10 richtige Antworten (leicht/normal/knifflig). Öffnet das Spiel im Vollbild (lupen.html, siehe lupen-open). */
+function lupenCard() {
+  const tore = lupenEarned(S.lupen), lv = normLupen(S.lupen).level, next = lupenToNext(S.lupen);
+  const due = lupenDue(S).length, block = lupenBlock(S, U.today), one = due === 1;
+  const wait = !due ? '' : '<span class="lc-wait">' + (one ? 'Ein Lupen-Tor wartet' : due + ' Lupen-Tore warten') + ': ' +
+    (block === 'red' ? 'Nach der Roten Karte ' + (one ? 'zählt es' : 'zählen sie') + ' ab morgen.' : block === 'off' ? (one ? 'Es zählt' : 'Sie zählen') + ' am nächsten Spieltag.' : (one ? 'Es wird' : 'Sie werden') + ' gleich eingetragen.') + '</span>';
+  return '<div class="sec-h"><h2>Lupen-Agentur</h2><span class="hint">ohne Uhr</span></div>' +
+    '<button class="card lupen-card" data-act="lupen-open" aria-label="Lupen-Agentur öffnen"><span class="lc-ico" aria-hidden="true">🔍</span>' +
+    '<span class="lc-tx"><b>Genau lesen, Fälle lösen</b><small>1 Tor für 30 richtige Antworten auf Leicht, 20 auf Normal, 10 auf Knifflig. Auf ' + { leicht: 'Leicht', normal: 'Normal', knifflig: 'Knifflig' }[lv] + ' noch ' + next + ' bis zum nächsten.</small>' + wait + '</span>' +
+    '<span class="lc-cnt" role="img" aria-label="' + (tore === 1 ? '1 Lupen-Tor' : tore + ' Lupen-Tore') + '">' + ballSVG(22) + '<b>' + tore + '</b></span></button>';
 }
 /* Auf dem iPhone, solange die Seite noch in Safari läuft: wie sie auf den Home-Bildschirm kommt. */
 function installHint() {

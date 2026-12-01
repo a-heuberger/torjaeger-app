@@ -2,7 +2,7 @@
    Die Daten selbst liegen nicht hier, sondern im Zwischenspeicher von Firestore.
    Die Schriften stehen schon in der Hülle: Beim allerersten Laden ist der Service Worker noch nicht aktiv, was die Seite dabei lädt, würde sonst nie gemerkt. */
 const CACHE = 'torjaeger-__VERSION__';
-const SHELL = ['./', 'index.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+const SHELL = ['./', 'index.html', 'lupen.html', 'firebase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 const FONTS = __FONTS__;
 self.addEventListener('install', e => {
   /* Die Hülle muss ganz ankommen; eine fehlende Schrift soll die Installation nicht verhindern. */

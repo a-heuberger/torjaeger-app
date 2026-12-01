@@ -431,5 +431,61 @@ eq('Meilenstein: 27 Tore erreichen das Ziel bei 25', [L.milestones(S, '2026-10-2
   eq('fmtMinSec', ['0', 59.2, 60, 425].map(L.fmtMinSec), ['0:00', '1:00', '1:00', '7:05']);
 }
 
+// ---- Lupen-Agentur: je 20 richtige Antworten 1 Tor, feste Nummer je Tor (lupentore/<n>), Rot: wartet bis morgen ----
+{
+  const D1 = '2026-11-20', D2 = '2026-11-21', D3 = '2026-11-22';
+  // right = Anzahl richtiger Antworten auf „normal“ (3 Einheiten je Antwort); lul(n, Stufe) = n richtige nur auf dieser Stufe
+  const W = { leicht: 2, normal: 3, knifflig: 6 };
+  const lul = (n, level) => ({ name: 'Ben', level: level || 'normal', pts: 0, right: n, units: n * W[level || 'normal'], seen: {}, rules: {}, rounds: 0, babo: { ok: 0, fail: 0 } });
+  const lu = n => lul(n, 'normal');
+  eq('Lupen: Stufen-Regel 30/20/10, 60 Einheiten = 1 Tor', [L.LUPEN_UNITS, L.LUPEN_W, L.LUPEN_NEED], [60, W, { leicht: 30, normal: 20, knifflig: 10 }]);
+  eq('Lupen: leicht 29 = 0, 30 = 1 Tor, 60 = 2', [29, 30, 59, 60].map(n => L.lupenEarned(lul(n, 'leicht'))), [0, 1, 1, 2]);
+  eq('Lupen: normal 19 = 0, 20 = 1 Tor, 40 = 2', [19, 20, 39, 40].map(n => L.lupenEarned(lul(n, 'normal'))), [0, 1, 1, 2]);
+  eq('Lupen: knifflig 9 = 0, 10 = 1 Tor, 20 = 2', [9, 10, 19, 20].map(n => L.lupenEarned(lul(n, 'knifflig'))), [0, 1, 1, 2]);
+  // gemischt: 15 leicht (30) + 5 knifflig (30) = 60 = 1 Tor; 10 leicht + 10 normal + 4 knifflig = 20 + 30 + 24 = 74 = 1 Tor, Rest 14
+  eq('Lupen: Stufen gemischt (15 leicht + 5 knifflig = 1 Tor)', L.lupenEarned({ units: 15 * 2 + 5 * 6 }), 1);
+  eq('Lupen: Stufen gemischt (Rest: auf normal noch 16, auf knifflig noch 8 bis zum nächsten)', [L.lupenEarned({ units: 74 }), L.lupenToNext({ units: 74, level: 'normal' }), L.lupenToNext({ units: 74, level: 'knifflig' }), L.lupenToNext({ units: 74, level: 'leicht' })], [1, 16, 8, 23]);
+  eq('Lupen: ohne Stand kein Tor, 20 bis zum ersten auf normal', [L.lupenEarned(null), L.lupenToNext(null)], [0, 20]);
+  eq('Lupen: Stand wird bereinigt (Name kurz, Stufe, Zahlen, fremde Felder weg)', L.normLupen({ name: 'Ein sehr langer Name', level: 'x', pts: '7', right: -3, units: '9', seen: { m1: 1, 'bad key': 1 }, rules: { nicht: { ok: 2, fail: '1' }, X: 5 }, babo: { ok: 3 }, evil: 1 }),
+    { name: 'Ein sehr lange', level: 'normal', pts: 7, right: 0, units: 9, seen: { m1: 1 }, rules: { nicht: { ok: 2, fail: 1 } }, rounds: 0, babo: { ok: 3, fail: 0 } });
+  eq('Lupen: neuer Stand gilt, nur die Zähler gehen nie zurück (Fortschritt löschen, älteres Gerät)', [L.mergeLupen(lu(40), Object.assign(lu(3), { pts: 0, level: 'knifflig' })), L.mergeLupen(lu(40), lu(55)).units, L.mergeLupen(null, lu(5)).units].map(x => (typeof x === 'object' ? [x.units, x.right, x.level] : x)), [[120, 40, 'knifflig'], 165, 15]);
+
+  let P = mk({}); P.lupen = lu(19); P.lupenT = {};
+  eq('Lupen: 19 richtige, nichts zu buchen', L.lupenBook(P, D1, 1), []);
+  P.lupen = lu(20);
+  eq('Lupen: 20. richtige, Tor 1 wird auf heute gebucht', [L.lupenBook(P, D1, 1), P.lupenT['1']], [[1], { n: 1, ds: D1, ts: 1 }]);
+  eq('Lupen: zweimal abgleichen (Neuladen) bucht nichts doppelt', L.lupenBook(P, D1, 2), []);
+  e = L.evalDay(P, D1);
+  let st = L.computeStats(P, D1);
+  eq('Lupen-Tor zählt am Tag (Übersicht), im Gesamtstand und für die Ziele, auch ohne Tagesdokument', [e.lupen, e.gain, e.result, st.total, st.score, st.days], [1, 1, 'win', 1, 1, 1]);
+  P.lupen = lul(30, 'knifflig');     // 180 Einheiten
+  eq('Lupen: 30 knifflige richtige = 3 Tore, es fehlen Tor 2 und 3, Tor 1 bleibt', [L.lupenDue(P), L.lupenBook(P, D1, 3), Object.keys(P.lupenT).length, L.evalDay(P, D1).gain], [[2, 3], [2, 3], 3, 3]);
+  // zwei Geräte: Gerät A erreicht Tor 1 auf normal (20), Gerät B auf knifflig (10), an verschiedenen Tagen. Gleiche Adresse lupentore/1: Firestore behält eins.
+  const A = mk({}), B = mk({}); A.lupen = lu(20); B.lupen = lul(10, 'knifflig'); A.lupenT = {}; B.lupenT = {};
+  L.lupenBook(A, D1, 1); L.lupenBook(B, D2, 2);
+  const merged = mk({}); merged.lupen = L.mergeLupen(A.lupen, B.lupen); merged.lupenT = Object.assign({}, A.lupenT, B.lupenT);
+  eq('Lupen: zwei Geräte buchen dasselbe Tor, es zählt genau einmal', [Object.keys(merged.lupenT), L.computeStats(merged, D3).total, L.lupenBook(merged, D3, 3)], [['1'], 1, []]);
+
+  // Rote Karte heute: nichts buchen, Tor wartet, morgen wird es gebucht
+  P = mk({ [D1]: { m: { t_zimmer: 'y' }, ev: [R] } }); P.lupen = lu(20); P.lupenT = {};
+  eq('Lupen: nach Rot heute gesperrt, das Tor wartet', [L.lupenBlock(P, D1), L.lupenBook(P, D1, 1), L.lupenDue(P)], ['red', [], [1]]);
+  eq('Lupen: am Folgetag wird es gebucht und zählt dort', [L.lupenBook(P, D2, 2), P.lupenT['1'].ds, L.evalDay(P, D2).gain, L.evalDay(P, D1).gain], [[1], D2, 1, 1]);
+  // Gebucht vor Rot: Rot nimmt es mit (wie alle Tore des Tages)
+  P = mk({ [D1]: { m: { t_zimmer: 'y' } } }); P.lupen = lu(20); P.lupenT = {};
+  L.lupenBook(P, D1, 1);
+  P.days[D1].ev = [R];
+  e = L.evalDay(P, D1);
+  eq('Lupen: schon gebucht, dann Rot: Rot nimmt alle Tore des Tages mit (auch das Lupen-Tor)', [e.gain, e.redMinus, L.computeStats(P, D1).score, L.lupenDue(P)], [2, 2, 0, []]);
+  // Spielfrei: nicht buchen; wird ein Tag nachträglich spielfrei, wird sein Lupen-Tor auf heute umgebucht
+  P = mk({ [D1]: { off: true } }); P.lupen = lu(20); P.lupenT = {};
+  eq('Lupen: Spielfrei heute, das Tor wartet', [L.lupenBlock(P, D1), L.lupenBook(P, D1, 1)], ['off', []]);
+  P = mk({}); P.lupen = lu(20); P.lupenT = {};
+  L.lupenBook(P, D1, 1); P.days[D1] = { off: true };
+  eq('Lupen: Tag nachträglich spielfrei, Tor wird umgebucht und zählt einmal', [L.lupenDue(P), L.lupenBook(P, D2, 2), P.lupenT['1'].ds, L.computeStats(P, D2).total], [[1], [1], D2, 1]);
+  // Spielzeit: Lupen-Tor von gestern = eine Minute wie jedes Tor, die Lupen-Agentur selbst verbraucht nichts
+  P = mk({}); P.lupen = lu(20); P.lupenT = {}; L.lupenBook(P, D1, 1);
+  eq('Lupen: Tor von gestern bringt 1 Minute Minispiele', L.playBudget(P, D2).goals, 1);
+}
+
 console.log(fail ? `\n${fail} FEHLER, ${pass} ok` : `alle ${pass} Prüfungen ok`);
 process.exit(fail ? 1 : 0);

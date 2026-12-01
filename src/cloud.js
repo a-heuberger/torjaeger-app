@@ -4,7 +4,7 @@
    Der Link wird einmal pro Gerät geöffnet oder eingefügt; danach liegt er im lokalen Speicher dieses Geräts.
    Die Daten liegen unter families/<Familiencode>/… in Firestore. Die Sicherheitsregeln lassen nur diesen einen Pfad zu,
    wer den Code nicht kennt, kommt an nichts heran. Der Code steht nie im Quelltext und nie im Repo.
-   Dokumente und Schnittstelle sind dieselben wie bei der Claude-Fassung (cfg/main, cfg/progress, days/<Datum>, konto/<id>);
+   Dokumente und Schnittstelle sind dieselben wie bei der Claude-Fassung (cfg/main, cfg/progress, cfg/play, cfg/lupen, days/<Datum>, konto/<id>, lupentore/<n>);
    der Adapter unten bildet die db-Schnittstelle von Claude auf Firestore ab, der Rest der App merkt den Unterschied nicht. */
 const CLOUD_KEY = 'torj-cloud-v1';
 const CODE_RE = /^[A-Z2-9]{16}$/;
@@ -64,7 +64,7 @@ function fsAdapter(FB, fs, code) {
         path,
         doc: id => api.doc(path + '/' + id),
         get: async () => { const s = await FB.getDocs(ref); return { docs: s.docs.map(snapDoc), size: s.size, empty: s.empty }; },
-        onSnapshot: (cb, err) => FB.onSnapshot(ref, s => cb({ docs: s.docs.map(snapDoc), docChanges: () => s.docChanges().map(c => ({ type: c.type, doc: snapDoc(c.doc) })) }), err),
+        onSnapshot: (cb, err, o) => FB.onSnapshot(ref, o && o.meta ? { includeMetadataChanges: true } : {}, s => cb({ docs: s.docs.map(snapDoc), fromCache: !!(s.metadata && s.metadata.fromCache), docChanges: () => s.docChanges().map(c => ({ type: c.type, doc: snapDoc(c.doc) })) }), err),
       };
     },
   };
@@ -122,5 +122,8 @@ async function initCloud() {
   Store.subs.push(db.collection('days').onSnapshot(s => { redraw(remoteDays(s)); got.days = true; step(); }, cloudFail));
   Store.subs.push(db.collection('konto').onSnapshot(s => { redraw(remoteKonto(s)); got.konto = true; step(); }, cloudFail));
   Store.subs.push(db.doc('cfg/play').onSnapshot(s => { redraw(remoteDoc('cfg/play', s)); }, cloudFail));
+  /* Lupen-Agentur: gebucht wird erst, wenn der Server die Liste der Lupen-Tore einmal bestätigt hat (nicht aus einem alten Zwischenspeicher heraus). */
+  Store.subs.push(db.doc('cfg/lupen').onSnapshot(s => { redraw(remoteDoc('cfg/lupen', s)); lupenSync(); }, cloudFail));
+  Store.subs.push(db.collection('lupentore').onSnapshot(s => { if (!s.fromCache) Store.lupenLive = true; redraw(remoteCol('lupentore', s)); lupenSync(); }, cloudFail, { meta: true }));
   Store.readyTimer = setTimeout(() => { if (!got.cfg && !Store.gate) cloudGate('offline'); }, 9000);
 }

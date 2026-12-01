@@ -808,3 +808,19 @@ p.mode-note { padding: 0 4px; margin: -4px 0 -2px; color: var(--ink-3); }
 .boss-row { position: absolute; left: 0; right: 0; top: 0; height: 0; will-change: transform; pointer-events: none; }
 .boss-def { position: absolute; top: -23px; width: 46px; margin-left: -23px; }
 .boss-def svg { display: block; width: 46px; height: 46px; }
+
+/* Lupen-Agentur: Karte auf „Heute“ und Vollbild mit dem Lernspiel. Das Spiel läuft als lupen.html in einem iframe mit eigenem CSS:
+   Seine Stile wirken nicht auf die App und umgekehrt. Es nutzt sein dunkles Aussehen (Tafel), passend zur App, die nur dunkel ist. */
+.lupen-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 14px 16px; text-align: left; color: var(--ink); font: inherit; }
+.lupen-card .lc-ico { font-size: 34px; line-height: 1; }
+.lupen-card .lc-tx { display: grid; gap: 3px; min-width: 0; }
+.lupen-card .lc-tx b { font: 800 italic 21px/1.05 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
+.lupen-card small { color: var(--ink-2); font-size: 14px; }
+.lupen-card .lc-wait { color: var(--gold); font-size: 14px; font-weight: 700; }
+.lupen-card .lc-cnt { display: inline-flex; align-items: center; gap: 6px; font: 900 24px/1 var(--f-display); }
+.lupen-card .lc-cnt svg { width: 22px; height: 22px; }
+.lupen-ov { position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column; background: #15221e; padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.lupen-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.lupen-bar b { font: 900 italic 20px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.lupen-bar .btn svg { width: 18px; height: 18px; }
+.lupen-frame { flex: 1; display: block; width: 100%; min-height: 0; border: 0; background: #15221e; }

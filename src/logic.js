@@ -316,7 +316,7 @@ function accountNow(S, today) {
 /* ---------- Ein Tag ---------- */
 function evalDay(S, ds) {
   const day = S.days[ds] || {};
-  const r = { ds, off: false, joker: false, items: [], max: 0, gain: 0, plus: 0, plusN: 0, minus: 0, rival: 0, freeNo: 0, open: 0, ok: 0, bad: 0, na: 0, appN: 0, bonusDone: 0, judged: 0, hasData: false, result: 'none', perfect: false, complete: false, entries: [], yellow: 0, red: 0, fair: 0, redAll: false, redMinus: 0, locked: false };
+  const r = { ds, off: false, joker: false, items: [], max: 0, gain: 0, plus: 0, plusN: 0, lupen: 0, minus: 0, rival: 0, freeNo: 0, open: 0, ok: 0, bad: 0, na: 0, appN: 0, bonusDone: 0, judged: 0, hasData: false, result: 'none', perfect: false, complete: false, entries: [], yellow: 0, red: 0, fair: 0, redAll: false, redMinus: 0, locked: false };
   if (day.off) { r.off = true; r.joker = !!day.joker; r.result = 'off'; return r; }
   const m = day.m || {};
   let gain = 0;
@@ -340,7 +340,8 @@ function evalDay(S, ds) {
     r.freeNo = led.freeNo;
     r.rival += led.rivalFree;                      // eigene „Kein Tor“-Gründe zählen wie eine nicht geschaffte Aufgabe
   }
-  r.gain = gain + r.plus;                          // alle Tore des Tages ohne Abzug: Das zeigt die Übersicht
+  r.lupen = lupenOn(S, ds);                        // Lupen-Tore aus dem Lernspiel, die auf diesen Tag gebucht sind
+  r.gain = gain + r.plus + r.lupen;                // alle Tore des Tages ohne Abzug: Das zeigt die Übersicht
   if (led && led.redHit && redTakesDay(ds)) {      // Rot nimmt alle Tore des Tages, danach gibt es an dem Tag keine Tore mehr
     r.redAll = true; r.locked = true; r.redMinus = r.gain; r.minus += r.gain;
   }
@@ -369,7 +370,7 @@ function evalWeek(S, mon) {
    total = alle Tore (Aufgaben, eigene Gründe, Bonus-Tore der Sticker): Das zeigt die Übersicht und danach richten sich die Sticker-Tüten.
    minus = Abzug durch Gelbe und Rote Karten, score = total − minus: Danach richten sich die Ziele und der Fang. */
 function computeStats(S, today) {
-  const dates = Object.keys(S.days).filter(d => d <= today).sort();
+  const dates = Array.from(new Set(Object.keys(S.days).concat(lupenDays(S)))).filter(d => d <= today).sort();   // auch Tage, an denen nur ein Lupen-Tor steht
   let days = 0, perfect = 0, bonusDone = 0, extras = 0, cur = 0, best = 0, yellows = 0, reds = 0, minus = 0;
   for (const ds of dates) {
     const e = evalDay(S, ds);
@@ -491,6 +492,63 @@ function playUse(S, today, kind, secs) {
 }
 const fmtMinSec = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + pad2(s % 60); };
 
+/* ---------- Lupen-Agentur (Lernspiel, lupen.html) ----------
+   Ein Tor gibt es für 30 richtige Antworten auf „leicht“, 20 auf „normal“, 10 auf „knifflig“ (Anreiz für die schweren Aufgaben; Wunsch
+   vom 01.12.2026). Es zählt die Stufe beim Antworten, in allen Aufträgen und im Mathe-Babo, auch im zweiten Anlauf. Gerechnet wird in
+   Einheiten, damit sich Stufen mischen: 60 Einheiten = 1 Tor, eine richtige Antwort bringt leicht 2, normal 3, knifflig 6. Keine Uhr, keine Spielzeit.
+   Der Spielstand liegt im geteilten Speicher (cfg/lupen: units = Einheiten, right = richtige Antworten). Wie viele Tore verdient sind,
+   folgt allein aus dem Zähler: verdient = floor(units / 60). Jedes Lupen-Tor n hat genau ein Dokument lupentore/<n> = { n, ds, ts }. Feste Nummer = feste Adresse:
+   Zwei Geräte, Neuladen oder ein Offline-Start schreiben höchstens dasselbe Dokument noch einmal, ein Tor kann nie doppelt zählen.
+   Ein Lupen-Tor zählt an seinem Tag wie jedes andere Tor (Übersicht, Ziele, Sticker-Tüten, Spielzeit am Folgetag).
+   Rote Karte: Ist heute Rot (oder Spielfrei/Joker), wird nichts gebucht. Das Tor wartet (verdient, aber noch ohne Dokument) und
+   wird am nächsten Tag gebucht, an dem es zählen kann. Ein schon gebuchtes Lupen-Tor nimmt Rot mit, wie alle Tore des Tages.
+   Wird ein Tag nachträglich spielfrei, zählt sein Lupen-Tor dort nicht mehr: Es wartet wieder und wird auf heute umgebucht. */
+const LUPEN_UNITS = 60;
+const LUPEN_W = { leicht: 2, normal: 3, knifflig: 6 };
+const LUPEN_NEED = { leicht: 30, normal: 20, knifflig: 10 };
+const LUPEN_LEVELS = ['leicht', 'normal', 'knifflig'];
+function normLupen(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const int = v => Math.max(0, Math.min(10000000, Math.round(+v) || 0));
+  const seen = {}, rules = {};
+  Object.keys(o.seen || {}).forEach(k => { if (/^[a-z]{1,3}\d{1,3}$/.test(k) && o.seen[k]) seen[k] = 1; });
+  Object.keys(o.rules || {}).forEach(k => { const r = o.rules[k]; if (/^[a-z]{2,20}$/.test(k) && r && typeof r === 'object') rules[k] = { ok: int(r.ok), fail: int(r.fail) }; });
+  return {
+    name: String(o.name == null ? '' : o.name).slice(0, 14), level: LUPEN_LEVELS.indexOf(o.level) >= 0 ? o.level : 'normal',
+    pts: int(o.pts), right: int(o.right), units: int(o.units), seen, rules, rounds: int(o.rounds), babo: { ok: int(o.babo && o.babo.ok), fail: int(o.babo && o.babo.fail) },
+  };
+}
+/* Neuer Stand (vom Spiel oder von einem anderen Gerät): Er gilt, nur die Zähler (Einheiten, richtige Antworten) gehen nie zurück. */
+function mergeLupen(cur, next) {
+  const n = normLupen(next), c = cur ? normLupen(cur) : null;
+  if (c) { n.units = Math.max(n.units, c.units); n.right = Math.max(n.right, c.right); }
+  return n;
+}
+const lupenEarned = lupen => Math.min(5000, Math.floor(normLupen(lupen).units / LUPEN_UNITS));
+/* Wie viele richtige Antworten auf der gewählten Stufe bis zum nächsten Tor fehlen. */
+const lupenToNext = lupen => { const l = normLupen(lupen); return Math.ceil((LUPEN_UNITS - (l.units % LUPEN_UNITS)) / LUPEN_W[l.level]); };
+const lupenList = S => Object.keys(S.lupenT || {}).map(k => S.lupenT[k]).filter(t => t && t.ds);
+const lupenDays = S => lupenList(S).map(t => t.ds);
+const lupenOn = (S, ds) => lupenList(S).filter(t => t.ds === ds).length;
+/* Zählt ein Lupen-Tor an diesem Tag? Nicht an Spielfrei- und Joker-Tagen (dort zählt nichts). */
+const lupenDayCounts = (S, ds) => { const d = S.days[ds]; return !(d && d.off); };
+/* Verdiente Lupen-Tore ohne gültige Buchung (Nummern). */
+function lupenDue(S) {
+  const T = S.lupenT || {}, out = [], n = lupenEarned(S.lupen);
+  for (let i = 1; i <= n; i++) { const t = T[i]; if (!t || !t.ds || !lupenDayCounts(S, t.ds)) out.push(i); }
+  return out;
+}
+/* Warum heute nicht gebucht werden kann: 'red' (nach Rot keine Tore mehr), 'off' (Spielfrei/Joker) oder null. */
+function lupenBlock(S, today) { const e = evalDay(S, today); return e.off ? 'off' : e.locked ? 'red' : null; }
+/* Bucht alle fälligen Lupen-Tore auf heute. Liefert die gebuchten Nummern (leer: nichts zu tun oder heute gesperrt). */
+function lupenBook(S, today, ts) {
+  const due = lupenDue(S);
+  if (!due.length || lupenBlock(S, today)) return [];
+  S.lupenT = Object.assign({}, S.lupenT);
+  due.forEach(n => { S.lupenT[n] = { n, ds: today, ts: ts || 0 }; });
+  return due;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { fmtEUR, fmtPlain, parseMoney, kontoBalance, kontoList, genitive, STICKER_FACT, factOf, WD_SHORT, WD_LONG, MONTHS_SHORT, fmtDate, parseDate, addDays, dowOf, mondayOf, todayStr, daysBetween, isoWeek, defaultCfg, migrateCfg, normGoals, normProg, taskSub, goalReached, goalList, nextGoal, rewardMoney, LADDER, ladderText, RARITY, RAR_ORDER, RAR_WEIGHT, PTS_PER_TOR, STICKERS, STICKER_BY, rarOf, stickerPoints, stickerBonus, pickSticker, packsLeft, tasksOn, RED_DAY_FROM, redTakesDay, YELLOW_DAYS, YELLOW_EXPIRY_FROM, buildLedger, ledgerOf, touch, accountNow, evalDay, evalWeek, computeStats, milestones, coachAdvice, PLAY_FROM_HOUR, GAME_IDS, BONUS_GAMES, playBudget, normPlay, mergePlay, playRecord, playState, playUse, fmtMinSec };
+  module.exports = { fmtEUR, fmtPlain, parseMoney, kontoBalance, kontoList, genitive, STICKER_FACT, factOf, WD_SHORT, WD_LONG, MONTHS_SHORT, fmtDate, parseDate, addDays, dowOf, mondayOf, todayStr, daysBetween, isoWeek, defaultCfg, migrateCfg, normGoals, normProg, taskSub, goalReached, goalList, nextGoal, rewardMoney, LADDER, ladderText, RARITY, RAR_ORDER, RAR_WEIGHT, PTS_PER_TOR, STICKERS, STICKER_BY, rarOf, stickerPoints, stickerBonus, pickSticker, packsLeft, tasksOn, RED_DAY_FROM, redTakesDay, YELLOW_DAYS, YELLOW_EXPIRY_FROM, buildLedger, ledgerOf, touch, accountNow, evalDay, evalWeek, computeStats, milestones, coachAdvice, PLAY_FROM_HOUR, GAME_IDS, BONUS_GAMES, playBudget, normPlay, mergePlay, playRecord, playState, playUse, fmtMinSec, LUPEN_UNITS, LUPEN_W, LUPEN_NEED, normLupen, mergeLupen, lupenEarned, lupenToNext, lupenDays, lupenOn, lupenDue, lupenBlock, lupenBook };
 }

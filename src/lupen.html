@@ -1,0 +1,1299 @@
+<style>
+/* Layout: Schulheft kariert. Gelber Textmarker, blaue Füllertinte, roter Lehrerstift.
+   Dunkel = Tafel. Eine Seite, vier Ansichten (Zentrale, Fall, Auswertung, Notizbuch). */
+:root{
+  --paper:#fbfaf3; --grid:#d6e5f4; --card:#ffffff; --soft:#eef4fb;
+  --ink:#1d2b6e; --muted:#566089; --line:#1d2b6e; --shadow:#1d2b6e;
+  --marker:#ffe45c; --on-marker:#1d2b6e;
+  --blue:#2f55d4; --good:#177a46; --good-bg:#dcf3e4; --bad:#c92a25; --bad-bg:#fde3e1;
+  --glass:#cfe8ff;
+  --f-display:'Baloo 2','Nunito','Trebuchet MS',system-ui,sans-serif;
+  --f-body:'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;
+  --f-hand:'Caveat','Segoe Print','Comic Sans MS',cursive;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#15221e; --grid:#21352e; --card:#1d2f29; --soft:#243a33;
+    --ink:#f4f1e3; --muted:#aabbb1; --line:#f4f1e3; --shadow:#08100d;
+    --marker:#f7d948; --on-marker:#16231e;
+    --blue:#93b4ff; --good:#62d896; --good-bg:#1c3b2b; --bad:#ff8a82; --bad-bg:#3e2424;
+    --glass:#2c4a5c; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#15221e; --grid:#21352e; --card:#1d2f29; --soft:#243a33;
+  --ink:#f4f1e3; --muted:#aabbb1; --line:#f4f1e3; --shadow:#08100d;
+  --marker:#f7d948; --on-marker:#16231e;
+  --blue:#93b4ff; --good:#62d896; --good-bg:#1c3b2b; --bad:#ff8a82; --bad-bg:#3e2424;
+  --glass:#2c4a5c; color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{background:var(--paper);-webkit-text-size-adjust:100%}
+body{
+  margin:0; background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px; color:var(--ink);
+  font:400 1.125rem/1.55 var(--f-body);
+  padding-block:18px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100%;
+}
+h1,h2,h3,h4{font-family:var(--f-display);line-height:1.1;text-wrap:balance;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+.wrap{max-width:920px;margin:0 auto}
+.page{display:grid;gap:28px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
+
+/* Bausteine */
+.card{background:var(--card);border:3px solid var(--line);border-radius:18px;box-shadow:5px 5px 0 var(--shadow);padding:18px;min-width:0}
+.btn{font:700 1.05rem var(--f-display);padding:.6em 1.15em;border:3px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--shadow);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.btn.primary{background:var(--marker);color:var(--on-marker)}
+.btn.small{font-size:.95rem;padding:.35em .8em;box-shadow:0 3px 0 var(--shadow)}
+.btn:disabled{opacity:.5;cursor:not-allowed;border-style:dashed;box-shadow:none;transform:none}
+.chip{display:inline-block;font:700 .75rem var(--f-body);letter-spacing:.1em;text-transform:uppercase;border:2px solid var(--line);border-radius:99px;padding:.18em .7em;background:var(--soft)}
+.chip.cat{background:var(--marker);color:var(--on-marker)}
+mark{background:var(--marker);color:var(--on-marker);padding:0 .15em;border-radius:.2em}
+.mk{background:linear-gradient(transparent 52%,var(--marker) 52%,var(--marker) 92%,transparent 92%);padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.meter{height:16px;border:3px solid var(--line);border-radius:99px;background:var(--soft);overflow:hidden}
+.meter>i{display:block;height:100%;background:var(--marker);border-right:3px solid var(--line);transition:width .5s}
+.lp-rim{fill:var(--glass);stroke:var(--ink);stroke-width:7}
+.lp-h{stroke:var(--ink);stroke-width:14;stroke-linecap:round}
+.lp-shine{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:.85}
+.lp-eye{fill:#fff;stroke:#1d2b6e;stroke-width:3}
+.lp-pup{fill:#1d2b6e}
+.lp-m{fill:none;stroke:#1d2b6e;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.lp-open{fill:#ff9aa5}
+.lp-b{fill:none;stroke:#1d2b6e;stroke-width:4;stroke-linecap:round}
+svg{max-width:100%;height:auto;display:block}
+
+/* Zentrale */
+.hero{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;padding-top:6px}
+.eyebrow{font:700 .8rem var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.hero h1{font-size:clamp(2.8rem,9.5vw,5.2rem);font-weight:800;letter-spacing:-.01em;margin-bottom:10px}
+.lede{font-size:1.25rem;max-width:32ch}
+.hero .lupo{width:clamp(120px,24vw,190px)}
+.agent{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.agent h2{font-size:1.7rem}
+.agent .rank{font:700 1.05rem var(--f-display);color:var(--muted)}
+.agent .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.agent label{font-size:.95rem;color:var(--muted)}
+.agent input{font:700 1.05rem var(--f-display);color:var(--ink);background:var(--soft);border:3px solid var(--line);border-radius:12px;padding:.3em .6em;width:10.5em;max-width:100%}
+.agent .meterbox{display:grid;gap:6px;margin-top:12px}
+.agent .meterbox small{color:var(--muted);font-size:.95rem}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sec-h h2{font-size:1.7rem}
+.sec-h small{color:var(--muted)}
+.cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.cases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.case{text-align:left;cursor:pointer;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:18px;box-shadow:5px 5px 0 var(--shadow);padding:14px;display:grid;gap:4px;transition:transform .12s}
+.case:hover{transform:translateY(-3px) rotate(-.6deg)}
+.case:active{transform:translateY(1px)}
+.case .em{font-size:2.3rem;line-height:1}
+.case b{font:700 1.3rem var(--f-display)}
+.case small{color:var(--muted);font-size:.95rem;line-height:1.3}
+.case .cnt{font:700 .85rem var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.case.mix{grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 16px;background:var(--marker);color:var(--on-marker)}
+.case.mix small,.case.mix .cnt{color:var(--on-marker)}
+.case.mix .go{font:700 1.15rem var(--f-display);border:3px solid var(--line);border-radius:12px;padding:.4em .9em;background:var(--card);color:var(--ink)}
+.case.mix .em{font-size:2.8rem}
+@media(max-width:560px){.case.mix{grid-template-columns:auto 1fr}.case.mix .go{grid-column:1/-1;justify-self:start}}
+.lupe{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px 22px;margin:14px 0 0;padding:0;list-style:none}
+.lupe li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+.lupe .L{font:800 1.9rem var(--f-display);background:var(--marker);color:var(--on-marker);width:2.6rem;height:2.6rem;display:grid;place-items:center;border:3px solid var(--line);border-radius:50% 46% 52% 48%}
+.lupe b{font:700 1.2rem var(--f-display);display:block}
+.lupe span{color:var(--muted);font-size:1rem;line-height:1.4}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero .lupo{order:-1;width:104px}.agent{grid-template-columns:1fr}}
+
+/* Fall */
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.pips{display:flex;gap:7px;flex:1;justify-content:center;flex-wrap:wrap}
+.pip{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);background:transparent}
+.pip.cur{background:var(--marker);transform:scale(1.25)}
+.pip.ok{background:var(--good)}
+.pip.mid{background:var(--marker)}
+.pip.bad{background:var(--bad)}
+.chip-pts{font:700 1.1rem var(--f-display);border:3px solid var(--line);border-radius:99px;padding:.12em .75em;background:var(--card);white-space:nowrap}
+.chip-pts.pop{animation:pop .4s}
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:start}
+.coach{display:grid;gap:14px;justify-items:center}
+.lupo{width:116px;animation:bob 3.2s ease-in-out infinite}
+.bubble{position:relative;background:var(--card);border:3px solid var(--line);border-radius:16px;padding:10px 12px;font-size:1rem;line-height:1.4;box-shadow:4px 4px 0 var(--shadow)}
+.bubble::before{content:"";position:absolute;width:14px;height:14px;background:var(--card);border-left:3px solid var(--line);border-top:3px solid var(--line);transform:rotate(45deg);top:-9px;left:calc(50% - 7px)}
+@media(max-width:700px){
+  .stage{grid-template-columns:1fr;gap:14px}
+  .coach{grid-template-columns:80px minmax(0,1fr);align-items:center;justify-items:stretch;gap:16px}
+  .lupo{width:80px}
+  .bubble::before{border:0;border-left:3px solid var(--line);border-bottom:3px solid var(--line);top:calc(50% - 7px);left:-9px}
+}
+.paper{background:var(--card);border:3px solid var(--line);border-radius:18px;box-shadow:6px 6px 0 var(--shadow);padding:18px 18px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.step{font-size:1rem;color:var(--muted)}
+.step b{font:700 1.05rem var(--f-display);color:var(--ink);margin-right:.3em}
+.task{font-size:clamp(1.2rem,1rem + 1vw,1.45rem);line-height:2.1;hyphens:manual}
+.task p+p{margin-top:.35em}
+.task.sentence{background:var(--soft);border:2px dashed var(--line);border-radius:12px;padding:8px 14px}
+.w{display:inline;padding:.12em .1em;border-radius:.25em;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-color .15s}
+.w:hover{background:var(--soft)}
+.w.on{background:var(--marker);color:var(--on-marker);box-shadow:0 0 0 2px var(--marker)}
+.w.hit{text-decoration:underline 3px var(--good);text-underline-offset:.2em}
+.w.on.hit{background:var(--marker)}
+.w.miss{background:var(--bad-bg);outline:3px dashed var(--bad);outline-offset:1px;animation:pulse .9s 2}
+.w.on.bad{background:var(--bad-bg);color:var(--ink);box-shadow:0 0 0 2px var(--bad-bg);text-decoration:line-through 3px var(--bad)}
+.locked .w{cursor:default}
+.locked .w:hover{background:transparent}
+.locked .w.on:hover{background:var(--marker)}
+.locked .w.miss:hover{background:var(--bad-bg)}
+.actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.count{color:var(--muted);font-size:1rem}
+.keycap{font-size:.95rem;color:var(--muted);margin-top:-6px}
+.task:not(.sentence) .w{cursor:default}
+.task:not(.sentence) .w:hover:not(.on){background:transparent}
+.note{border:3px dashed var(--bad);background:var(--bad-bg);border-radius:12px;padding:10px 14px;font-size:1.05rem;color:var(--ink)}
+.note.shake{animation:shake .4s}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;font-size:1.15rem;line-height:1.35;padding:11px 14px;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:14px;cursor:pointer;transition:transform .08s,background-color .12s}
+.opt:hover:not(:disabled){transform:translateX(3px);background:var(--soft)}
+.opt .ltr{flex:none;width:2rem;height:2rem;display:grid;place-items:center;font:700 1rem var(--f-display);border:2.5px solid var(--line);border-radius:50%;background:var(--soft)}
+.opt.multi .ltr{border-radius:6px}
+.opt[aria-pressed="true"]{background:var(--marker);color:var(--on-marker);border-color:var(--line)}
+.opt[aria-pressed="true"] .ltr{background:var(--card);color:var(--ink)}
+.opt.multi[aria-pressed="true"] .ltr::before{content:"✓"}
+.opt.right{background:var(--good-bg);color:var(--ink);border-color:var(--good)}
+.opt .ltr{position:relative}
+.opt.right .ltr::after,.opt.wrong .ltr::after{position:absolute;right:-9px;bottom:-9px;width:20px;height:20px;border-radius:50%;background:var(--card);border:2px solid currentColor;font:700 .8rem/1 var(--f-body);display:grid;place-items:center}
+.opt.right .ltr::after{content:"✓";color:var(--good)}
+.opt.right .ltr{background:var(--card)}
+.opt.wrong{background:var(--bad-bg);color:var(--ink);border-color:var(--bad);animation:shake .4s}
+.opt.wrong .ltr::after{content:"✗";color:var(--bad)}
+.opt.wrong .ltr{background:var(--card)}
+.opt.multi.right .ltr::before,.opt.multi.wrong .ltr::before{content:""}
+.opt:disabled{cursor:default}
+.opt:disabled:not(.right):not(.wrong){opacity:.6}
+.sents{display:grid;gap:8px}
+.sent{text-align:left;font-size:1.15rem;line-height:1.4;padding:9px 14px;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:12px;cursor:pointer;transition:opacity .15s}
+.sent[aria-pressed="true"]{text-decoration:line-through 3px var(--bad);opacity:.55;background:var(--bad-bg)}
+.sent:disabled{cursor:default}
+.sent.keep{border-color:var(--good);background:var(--good-bg)}
+.qbox{border:3px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--marker);color:var(--on-marker);font-size:1.2rem;font-weight:700}
+.qbox .ql{display:block;font:700 .75rem var(--f-body);letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+.scene{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:12px;max-width:560px}
+.tile{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:2.5rem;line-height:1;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:16px;cursor:pointer;box-shadow:0 4px 0 var(--shadow);transition:transform .08s}
+.tile.num{font:700 2rem var(--f-display)}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.tile.sel{background:var(--marker);color:var(--on-marker)}
+.tile.right{background:var(--good-bg);border-color:var(--good);color:var(--ink)}
+.tile.wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--ink)}
+.tile:disabled{cursor:default}
+.bdg{position:absolute;top:-9px;right:-9px;width:28px;height:28px;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2.5px solid var(--line);border-radius:50%;font:700 .95rem var(--f-display)}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:4px;max-width:400px;padding:5px;border:3px solid var(--line);border-radius:14px;background:var(--soft)}
+.cell{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:1.9rem;line-height:1;background:var(--card);color:var(--ink);border:2px solid var(--muted);border-radius:8px;cursor:pointer;padding:0}
+.cell:hover:not(:disabled){background:var(--soft)}
+.cell.sel{background:var(--marker);color:var(--on-marker);border-color:var(--line);box-shadow:inset 0 0 0 3px var(--line)}
+.cell.trail::after{content:"";width:34%;height:34%;border-radius:50%;background:var(--blue)}
+.cell.trail:has(span)::after{display:none}
+.cell.right{background:var(--good-bg);border-color:var(--good)}
+.cell.right::after{content:"✓";font:700 1.6rem var(--f-display);color:var(--good)}
+.cell.wrong{background:var(--bad-bg);border-color:var(--bad)}
+.cell:disabled{cursor:default}
+.fb{border:3px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.fb.ok{background:var(--good-bg);border-color:var(--good)}
+.fb.bad{background:var(--bad-bg);border-color:var(--bad)}
+.fb.mid{background:var(--soft)}
+.fb h3{font-size:1.6rem}
+.fb.ok h3{color:var(--good)}
+.fb.bad h3{color:var(--bad)}
+.fb .why{font-size:1.1rem}
+.rule{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:6px;transform:rotate(-.4deg)}
+.rule h4{font-size:1.25rem}
+.rule p{font:600 1.4rem/1.25 var(--f-hand)}
+.rule .ex{font:400 1rem var(--f-body);color:var(--muted)}
+.rule.fresh{animation:pop .6s}
+.ptsline{font-weight:700;color:var(--muted);font-size:1rem}
+
+/* Auswertung und Notizbuch */
+.sum{display:grid;gap:22px}
+.sum-top{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.sum-top .lupo{width:130px}
+.sum h1{font-size:clamp(2rem,6vw,3.2rem);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.stat{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:4px 4px 0 var(--shadow)}
+.stat b{display:block;font:800 2.2rem var(--f-display);line-height:1}
+.stat span{color:var(--muted);font-size:.98rem}
+.rankup{background:var(--marker);color:var(--on-marker);border:3px solid var(--line);border-radius:14px;padding:12px 16px;font:700 1.3rem var(--f-display);text-align:center}
+.traplist{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.book{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.rcard{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:6px;box-shadow:4px 4px 0 var(--shadow);align-content:start}
+.rcard.locked{background:transparent;border-style:dashed;box-shadow:none;color:var(--muted)}
+.rcard h3{font-size:1.25rem}
+.rcard p{font:600 1.35rem/1.25 var(--f-hand)}
+.rcard.locked p{font:400 1rem var(--f-body)}
+.rcard .ex{font-size:.98rem;color:var(--muted)}
+.rcard .rec{font:700 .8rem var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.plan{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.plan li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.plan .barw{width:120px;height:12px;border:2.5px solid var(--line);border-radius:99px;background:var(--soft);overflow:hidden}
+.plan .barw i{display:block;height:100%;background:var(--bad)}
+details.parents{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px 16px}
+details.parents summary{font:700 1.2rem var(--f-display);cursor:pointer}
+details.parents ul{margin:10px 0 0;padding-left:1.2em;display:grid;gap:6px}
+
+/* Stufen, Tore, Mathe-Babo */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lvl .sec-h{margin-bottom:10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.segb{font:700 1.1rem var(--f-display);padding:.6em .4em;border:3px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--shadow);transition:transform .08s,box-shadow .08s}
+.segb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.segb[aria-checked="true"]{background:var(--marker);color:var(--on-marker)}
+.lvd{margin-top:12px;color:var(--muted);font-size:1rem;line-height:1.45}
+.case.bonus{grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 16px;background:var(--soft);border-style:dashed}
+.case.bonus .em{font-size:2.6rem}
+.case.bonus .go{font:700 1.15rem var(--f-display);border:3px solid var(--line);border-radius:12px;padding:.4em .9em;background:var(--marker);color:var(--on-marker)}
+@media(max-width:560px){.case.bonus{grid-template-columns:auto 1fr}.case.bonus .go{grid-column:1/-1;justify-self:start}}
+.goal{background:var(--marker);color:var(--on-marker);border:3px solid var(--line);border-radius:14px;padding:12px 16px;font:800 1.5rem var(--f-display);text-align:center;animation:pop .6s}
+.babo-q{font:800 clamp(2.2rem,9vw,3.8rem)/1.1 var(--f-display);text-align:center;padding:16px 8px;border:3px dashed var(--line);border-radius:14px;background:var(--soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.babo-in{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.babo-in input{font:800 1.8rem var(--f-display);color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:12px;padding:.25em .5em;width:min(100%,8em);font-variant-numeric:tabular-nums}
+.babo-in input:disabled{opacity:.6}
+
+/* Bewegung */
+@keyframes bob{50%{transform:translateY(-6px) rotate(-2deg)}}
+@keyframes pop{40%{transform:scale(1.2)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@keyframes pulse{50%{outline-color:transparent}}
+@keyframes fall{to{transform:translate(var(--dx),105vh) rotate(var(--r))}}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.confetti i{position:absolute;top:-16px;left:var(--x);width:9px;height:14px;border-radius:2px;animation:fall var(--d) ease-in forwards}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================== DATEN ============================== */
+/* Schreibweise: {Wort} markiert Schlüsselwörter. | trennt Absätze. */
+
+const RULES={
+  frage:{t:'Die Frage zuerst',x:'Such die Frage und lies sie genau. Was soll am Ende herauskommen: eine Zahl, ein Wort, Ja oder Nein? Rechne erst, wenn du das weißt.',ex:'Wie viel {Rückgeld} bekommt sie?'},
+  nicht:{t:'NICHT, KEIN, AUSSER',x:'Diese kleinen Wörter drehen die Aufgabe um. Markiere sie immer. Sie sind klein, aber sie ändern alles.',ex:'Welches Tier ist {kein} Säugetier?'},
+  nur:{t:'NUR, ALLE, GENAU',x:'Mengenwörter sagen dir, wie streng die Aufgabe ist. „Alle“ heißt: keins vergessen. „Nur“ und „genau“ heißt: nichts extra.',ex:'Kreuze {alle} an, die {genau drei} Silben haben.'},
+  reihenfolge:{t:'Zuerst, danach, zuletzt',x:'Diese Wörter sagen dir, was wann dran ist. Mach kleine Schritte und hake sie ab. Achte auch auf „direkt vor“ und „direkt nach“.',ex:'{Zuerst} addieren, {danach} malnehmen.'},
+  einheit:{t:'Einheiten',x:'cm oder m? Cent oder Euro? Minuten oder Stunden? Die Antwort muss in der Einheit stehen, nach der gefragt ist.',ex:'Wie viele {Zentimeter} sind noch übrig?'},
+  anzahl:{t:'Wie viele Antworten?',x:'Zähl nach, wie viele Dinge verlangt sind. Eins, zwei, drei oder mehrere? Bei „an welchen Tagen“ kann es mehr als eins geben.',ex:'Kreuze {genau zwei} Zahlen an.'},
+  ueberfluss:{t:'Überflüssige Infos',x:'Nicht jede Zahl wird gebraucht. Frag dich bei jedem Satz: Brauche ich das für die Frage? Wenn nicht, streich es durch.',ex:'Der Name vom Hund spielt keine Rolle.'},
+  vergleich:{t:'Vergleichswörter',x:'Doppelt, halb, mehr als, weniger als, Unterschied: Diese Wörter sagen dir, womit verglichen wird und was du rechnen musst.',ex:'Ben hat {doppelt so viele} wie Lena.'},
+  befehl:{t:'Der Befehl',x:'Begründe, nenne, runde, zeichne, setze: Das Wort am Anfang verrät dir, WAS du tun sollst. Mach genau das, nicht weniger und nicht mehr.',ex:'{Begründe}, warum Igel schlafen.'},
+  gesamt:{t:'Gesamt oder Rest?',x:'Zusammen, insgesamt, noch, übrig, danach: Sag dir vorher, ob du alles zusammenzählst oder etwas wegnimmst.',ex:'Wie viele haben {beide zusammen}?'},
+  antwortform:{t:'Antwort-Check',x:'Nach dem Lösen: Passt meine Antwort zur Frage? Stimmen Einheit und Form, zum Beispiel ein ganzer Satz? Lies die Frage noch einmal.',ex:'Antworte in einem {ganzen Satz}.'}
+};
+
+/*TASKS-START*/
+const TASKS=[
+/* ---------- MATHE ---------- */
+{id:'m1',cat:'m',kind:'mc',tag:'Rechengeschichte',
+ text:"Mia kauft {3} Hefte. Jedes Heft kostet {2 €}. Sie bezahlt mit einem {10-€-Schein}. Wie viel {Rückgeld} bekommt sie?",
+ opts:["6 €","4 €","8 €","13 €"],ok:1,
+ traps:{0:"6 € ist der Preis für alle drei Hefte. Gefragt ist aber das Rückgeld.",2:"Hier wurde nur ein Heft abgezogen (10 − 2). Mia kauft aber 3 Hefte.",3:"13 € entsteht, wenn man alle Zahlen einfach zusammenzählt. Das passiert, wenn man nicht liest, was eigentlich geschieht."},
+ why:"3 Hefte · 2 € = 6 €. Mia gibt 10 €. Also bekommt sie 10 € − 6 € = 4 € zurück. Das Schlüsselwort war „Rückgeld“.",rule:'frage'},
+{id:'m2',cat:'m',kind:'mc',tag:'Zahlenrätsel',
+ text:"Welche dieser Zahlen ist {NICHT} durch {5} teilbar?",
+ opts:["35","40","52","65"],ok:2,
+ trap:"Diese Zahl ist durch 5 teilbar. Gesucht ist aber die Zahl, die es NICHT ist.",
+ why:"35, 40 und 65 stehen alle in der 5er-Reihe. Nur 52 nicht. Das kleine Wort NICHT dreht die ganze Aufgabe um.",rule:'nicht'},
+{id:'m3',cat:'m',kind:'mc',tag:'Größen',
+ text:"Ein Seil ist {2 m} lang. Tom schneidet {50 cm} ab. Wie viele {Zentimeter} sind {noch übrig}?",
+ opts:["150 cm","1,50 m","52 cm","1,5 cm"],ok:0,
+ traps:{1:"Die Rechnung stimmt, aber gefragt waren Zentimeter. Du hast Meter angegeben.",2:"Hier wurde etwas dazugerechnet. Tom schneidet aber ab, das Seil wird also kürzer.",3:"1,5 cm wäre ein winziges Stück. Das Seil ist aber länger als ein Meter."},
+ why:"2 m sind 200 cm. 200 cm − 50 cm = 150 cm. Gefragt waren Zentimeter, also muss die Antwort auch in Zentimetern stehen.",rule:'einheit'},
+{id:'m4',cat:'m',kind:'mc',tag:'Rechenbefehl',
+ text:"Rechne {zuerst} 6 + 4. {Danach} multipliziere das Ergebnis mit {3}. {Zum Schluss} ziehe {5} ab. Was kommt heraus?",
+ opts:["25","13","30","35"],ok:0,
+ traps:{1:"So kommt man heraus, wenn man Punkt vor Strich benutzt (6 + 4 · 3 − 5). Hier steht aber genau, was zuerst kommt.",2:"Das ist das Ergebnis nach dem zweiten Schritt. Der letzte Schritt (−5) fehlt noch.",3:"Am Schluss wird 5 abgezogen, nicht addiert."},
+ why:"6 + 4 = 10. Dann 10 · 3 = 30. Zum Schluss 30 − 5 = 25. Die Wörter zuerst, danach und zum Schluss geben die Reihenfolge vor.",rule:'reihenfolge'},
+{id:'m5',cat:'m',kind:'mc',tag:'Rechengeschichte',
+ text:"Lena hat {12} Sticker. Ben hat {doppelt so viele} wie Lena. Wie viele Sticker haben {beide zusammen}?",
+ opts:["24","36","18","48"],ok:1,
+ traps:{0:"24 sind nur Bens Sticker. Gefragt sind aber beide zusammen.",2:"18 wäre die Hälfte mehr. Doppelt heißt aber mal 2.",3:"Hier wurde zu oft verdoppelt. Lenas 12 zählen einmal, Bens 24 auch."},
+ why:"Ben hat 2 · 12 = 24 Sticker. Beide zusammen: 12 + 24 = 36.",rule:'gesamt'},
+{id:'m6',cat:'m',kind:'multi',tag:'Zahlenrätsel',
+ text:"Kreuze {genau zwei} Zahlen an, die {gerade} sind und {größer als 10}.",
+ opts:["8","12","15","18"],ok:[1,3],n:2,
+ why:"Gerade sind 8, 12 und 18. Größer als 10 sind 12, 15 und 18. Beides trifft nur auf 12 und 18 zu. Die 8 ist gerade, aber nicht größer als 10. Die 15 ist größer als 10, aber nicht gerade.",rule:'anzahl'},
+{id:'m7',cat:'m',kind:'mc',tag:'Rechengeschichte',
+ strike:["Tom ist 9 Jahre alt.","Er hat 24 Fußballkarten.","Davon schenkt er seiner Schwester 6 Karten.","Sein Hund heißt Rex.","Seine Schwester ist 7 Jahre alt."],un:[0,3,4],
+ q:"Wie viele Karten hat Tom danach noch?",
+ opts:["18","30","16","6"],ok:0,
+ traps:{1:"30 entsteht durch 24 + 6. Tom schenkt die Karten aber weg.",2:"16 = 9 + 7. Das Alter von Tom und seiner Schwester spielt hier keine Rolle.",3:"6 ist die Zahl der verschenkten Karten. Gefragt ist, wie viele Tom noch hat."},
+ why:"Wichtig sind nur 24 Karten und 6 verschenkte. 24 − 6 = 18. Alter und Hundename sind überflüssig.",rule:'ueberfluss'},
+{id:'m8',cat:'m',kind:'mc',tag:'Runden',
+ text:"Runde die Zahl {847} auf {Zehner}.",
+ opts:["850","800","840","900"],ok:0,
+ traps:{1:"800 ist auf Hunderter gerundet. Gefragt waren Zehner.",2:"Hier wurde abgeschnitten statt gerundet. Die 7 rundet auf.",3:"900 ist viel zu weit weg. Die 847 liegt ganz nah an 850."},
+ why:"Auf Zehner runden heißt: Schau auf die Einerstelle. Bei 7 rundet man auf. 847 wird zu 850.",rule:'befehl'},
+{id:'m9',cat:'m',kind:'mc',tag:'Rechengeschichte',
+ text:"Im Schwimmbad zahlen Kinder {3 €} Eintritt und Erwachsene {5 €}. Familie Berger kommt mit {2 Erwachsenen} und {3 Kindern}. Sie bleiben 2 Stunden und kaufen danach ein Eis für 4 €. Wie viel zahlen sie {nur für den Eintritt}?",
+ opts:["19 €","23 €","8 €","25 €"],ok:0,
+ traps:{1:"Das Eis gehört nicht zum Eintritt. Gefragt war nur der Eintritt.",2:"8 € wäre der Eintritt für 1 Erwachsenen und 1 Kind. Es kommen aber 5 Personen.",3:"25 € zahlt man, wenn alle fünf wie Erwachsene bezahlen. Kinder zahlen weniger."},
+ why:"2 Erwachsene: 2 · 5 € = 10 €. 3 Kinder: 3 · 3 € = 9 €. Zusammen 19 €. Eis und Aufenthaltsdauer zählen hier nicht.",rule:'nur'},
+{id:'m10',cat:'m',kind:'mc',mode:'check',tag:'Antwort-Check',
+ text:"Aufgabe: „Wie viele {Minuten} dauert der Film?“ | Der Film dauert 1 Stunde und 30 Minuten. | Lena schreibt als Antwort: „{1,5 Stunden}“. | Was ist an Lenas Antwort {nicht in Ordnung}?",
+ opts:["Nichts. 1,5 Stunden sind 90 Minuten, das passt.","Sie hat die Einheit nicht beachtet. Gefragt waren Minuten.","Sie hat falsch gerechnet.","In der Aufgabe steht gar keine Frage."],ok:1,
+ traps:{0:"Die Zahl stimmt zwar, aber gefragt waren Minuten. Die Antwort muss genau zur Frage passen.",2:"Gerechnet hat Lena richtig: 1 Stunde 30 Minuten sind 1,5 Stunden. Nur die Einheit passt nicht zur Frage.",3:"Die Frage steht in der Aufgabe: „Wie viele Minuten …?“"},
+ why:"Richtig wäre „90 Minuten“. Nach dem Rechnen lohnt sich immer ein Blick zurück: Habe ich genau das beantwortet, was gefragt war?",rule:'antwortform'},
+{id:'m11',cat:'m',kind:'mc',tag:'Rechengeschichte',
+ text:"Anna hat {45 Cent}. Sie möchte {zwei} Tüten Gummibärchen für {je 20 Cent} kaufen. {Reicht} ihr Geld?",
+ opts:["Ja, und es bleiben 5 Cent übrig.","Ja, es passt genau.","Nein, es fehlen 5 Cent.","Nein, es fehlen 15 Cent."],ok:0,
+ traps:{1:"Zwei Tüten kosten 40 Cent, nicht 45. Es passt also nicht genau.",2:"Hier wurde mit 50 Cent gerechnet. Zwei Tüten kosten aber nur 40 Cent.",3:"Das wäre bei drei Tüten so (60 Cent). Anna kauft aber nur zwei."},
+ why:"2 · 20 Cent = 40 Cent. Anna hat 45 Cent. Das reicht, und 5 Cent bleiben übrig. Bei Ja-Nein-Fragen gehört die Rechnung zur Begründung.",rule:'frage'},
+{id:'m12',cat:'m',kind:'mc',tag:'Vergleichen',
+ text:"Der Kirchturm ist {48 m} hoch. Der Fernsehturm ist {120 m} hoch. Wie viel {höher} ist der Fernsehturm {als} der Kirchturm?",
+ opts:["72 m","168 m","62 m","2,5 m"],ok:0,
+ traps:{1:"168 m ist die Summe beider Höhen. „Wie viel höher“ fragt nach dem Unterschied.",2:"Hier hat sich ein Rechenfehler eingeschlichen. Der Unterschied ist 120 − 48.",3:"2,5 ist das Ergebnis einer Division. Gefragt ist aber der Unterschied, also minus."},
+ why:"Der Unterschied ist 120 m − 48 m = 72 m. „Wie viel höher“ und „als“ sind die Hinweise auf eine Minus-Rechnung.",rule:'vergleich'},
+{id:'o3',cat:'m',kind:'order',tag:'Zahlenreihe',
+ text:"Tippe auf alle Zahlen, die {größer als 20} und {kleiner als 50} sind. Beginne mit der {kleinsten}.",
+ items:[{t:"8"},{t:"47"},{t:"51"},{t:"25"},{t:"12"},{t:"50"},{t:"33"},{t:"20"}],
+ sol:[[3],[6],[1]],
+ why:"Größer als 20 und kleiner als 50 sind 25, 33 und 47. Die 20 und die 50 selbst gehören nicht dazu. In dieser Reihenfolge: 25, 33, 47.",rule:'vergleich'},
+
+/* ---------- DEUTSCH ---------- */
+{id:'d1',cat:'d',kind:'tap',tag:'Wortarten',
+ instr:"Tippe {nur} die {Verben} (Tunwörter) im Satz an.",
+ sent:"Der Hund {bellt} laut und {rennt} durch den Garten.",
+ why:"Verben sagen, was jemand tut: bellt und rennt. „Laut“ sagt, wie er bellt, und „durch den Garten“ sagt, wo. Das sind keine Verben.",rule:'nur'},
+{id:'d2',cat:'d',kind:'tap',tag:'Wortarten',
+ instr:"Tippe {alle} Adjektive (Wiewörter) an, aber {keine} Nomen.",
+ sent:"Der {kleine} Junge trägt einen {roten} Rucksack durch den {dunklen} Wald.",
+ why:"Adjektive beschreiben, wie etwas ist: klein, rot, dunkel. Junge, Rucksack und Wald sind Nomen. „Alle“ heißt, dass du keins überspringen darfst.",rule:'nur'},
+{id:'d3',cat:'d',kind:'tap',tag:'Buchstaben',
+ instr:"Tippe {alle} Wörter an, die mit dem Buchstaben {B} beginnen, {egal ob groß oder klein}.",
+ sent:"{Bens} {Bruder} {backt} {bunte} {Brötchen} und kocht Tee.",
+ why:"Auch kleine Anfangsbuchstaben zählen: „backt“ und „bunte“ beginnen mit einem kleinen b. „Kocht“ und „Tee“ beginnen anders.",rule:'nur'},
+{id:'d4',cat:'d',kind:'tap',tag:'Genau lesen',
+ instr:"Tippe das {zweite} Wort und das {letzte} Wort im Satz an.",
+ sent:"Heute {scheint} die Sonne den ganzen {Tag.}",
+ why:"Zähle von vorn: Heute (1), scheint (2). Das letzte Wort ist „Tag“. Der Punkt gehört zum Wort dazu.",rule:'befehl'},
+{id:'d5',cat:'d',kind:'mc',mode:'ask',tag:'Was sollst du tun?',
+ text:"Im Heft steht: „{Begründe}, warum Igel im Winter {schlafen}.“ Was sollst du {tun}?",
+ opts:["Aufschreiben, warum Igel im Winter schlafen.","Nur aufschreiben, ob Igel im Winter schlafen.","Einen schlafenden Igel zeichnen.","Aufzählen, welche Tiere im Winter schlafen."],ok:0,
+ traps:{1:"„Begründe“ heißt: Du erklärst das Warum. Ein Ja oder Nein reicht nicht.",2:"Vom Zeichnen steht in der Aufgabe nichts.",3:"Die Aufgabe fragt nach dem Grund, nicht nach einer Liste von Tieren."},
+ why:"Begründen heißt: Schreibe auf, warum etwas so ist. Das erste Wort ist der Befehl. Es sagt dir, was du tun sollst.",rule:'befehl'},
+{id:'d6',cat:'d',kind:'mc',tag:'Aufgabe lesen',
+ text:"Schreibe {genau drei} Tiere auf, die {im Wald} leben. Welche Antwort ist {richtig}?",
+ opts:["Fuchs, Reh, Eule","Fuchs, Reh","Fuchs, Reh, Eule, Hase","Delfin, Hai, Wal"],ok:0,
+ traps:{1:"Das sind nur zwei Tiere. Verlangt waren drei.",2:"Das sind vier Tiere. Verlangt waren genau drei.",3:"Das sind drei Tiere, aber sie leben im Meer und nicht im Wald."},
+ why:"Zwei Dinge musst du gleichzeitig beachten: die Anzahl (genau drei) und den Ort (im Wald).",rule:'anzahl'},
+{id:'d7',cat:'d',kind:'mc',mode:'check',tag:'Antwort-Check',
+ text:"Im Text steht: „Emma geht am Samstag ins Schwimmbad.“ | Die Aufgabe lautet: „Antworte in einem {ganzen Satz}: Was macht Emma am {Samstag}?“ | Welche Antwort ist {richtig}?",
+ opts:["Schwimmbad.","Emma geht am Samstag ins Schwimmbad.","Ja.","Emma geht am Sonntag ins Schwimmbad."],ok:1,
+ traps:{0:"Das ist nur ein Wort. Verlangt war ein ganzer Satz.",2:"„Ja“ passt nicht, denn gefragt war, was Emma macht, und nicht, ob sie etwas macht.",3:"Das ist zwar ein ganzer Satz, aber der Tag stimmt nicht. Im Text steht Samstag."},
+ why:"Ein ganzer Satz hat ein Subjekt und ein Verb: „Emma geht …“. Und die Angaben müssen zum Text passen.",rule:'antwortform'},
+{id:'d8',cat:'d',kind:'mc',tag:'Leseverstehen',
+ text:"Der Fuchs schleicht {nicht} zum Hühnerstall, {sondern} läuft zum Bach. Dort trinkt er und geht {danach} in seinen Bau. Wohin geht der Fuchs {zuletzt}?",
+ opts:["zum Hühnerstall","zum Bach","in seinen Bau","in den Wald"],ok:2,
+ traps:{0:"Zum Hühnerstall schleicht der Fuchs gerade nicht.",1:"Zum Bach läuft er zuerst. Gefragt ist aber, wohin er zuletzt geht.",3:"Vom Wald steht im Text nichts."},
+ why:"Die Reihenfolge: erst zum Bach, danach in den Bau. Der Hühnerstall kommt nur vor, weil er ausdrücklich NICHT das Ziel ist.",rule:'reihenfolge'},
+{id:'d9',cat:'d',kind:'mc',tag:'Anleitung',
+ text:"{Bevor} du die Aufgaben machst, schreibe das {Datum} auf. {Danach} ziehst du einen {Rand}. Die {Überschrift} schreibst du {als Letztes}. Was machst du {als Allererstes}?",
+ opts:["Das Datum aufschreiben","Einen Rand ziehen","Die Überschrift schreiben","Die Aufgaben machen"],ok:0,
+ traps:{1:"Der Rand kommt erst danach, nach dem Datum.",2:"Die Überschrift kommt als Letztes.",3:"Die Aufgaben kommen erst, nachdem das Datum steht."},
+ why:"Das Datum steht vor allem anderen: Es kommt vor den Aufgaben, der Rand danach, die Überschrift als Letztes. „Bevor“, „danach“ und „als Letztes“ verraten dir die Reihenfolge.",rule:'reihenfolge'},
+{id:'d10',cat:'d',kind:'multi',tag:'Silben',
+ text:"Kreuze {alle} Wörter an, die {genau drei} Silben haben.",
+ opts:["Banane","Katze","Elefant","Schokolade"],ok:[0,2],
+ why:"Ba-na-ne und E-le-fant haben drei Silben. Kat-ze hat zwei, Scho-ko-la-de hat vier. „Genau drei“ heißt: nicht weniger und nicht mehr.",rule:'nur'},
+{id:'d11',cat:'d',kind:'mc',tag:'Zeitformen',
+ text:"Schreibe den Satz „Ich spiele Fußball.“ in der {Vergangenheit}. Welcher Satz ist {richtig}?",
+ opts:["Ich spielte Fußball.","Ich werde Fußball spielen.","Ich spiele gern Fußball.","Ich möchte Fußball spielen."],ok:0,
+ traps:{1:"Das ist die Zukunft. Gefragt war aber die Vergangenheit.",2:"Das steht in der Gegenwart, wie der Satz in der Aufgabe. Es sollte sich aber etwas ändern.",3:"Das ist ein Wunsch. Eine Vergangenheit ist es nicht."},
+ why:"„Vergangenheit“ ist der Befehl: Das Geschehen ist vorbei. Aus „spiele“ wird „spielte“.",rule:'befehl'},
+
+/* ---------- SACHKUNDE ---------- */
+{id:'s1',cat:'s',kind:'mc',tag:'Tiere',
+ text:"Welches dieser Tiere ist {kein} Säugetier?",
+ opts:["Delfin","Fledermaus","Pinguin","Igel"],ok:2,
+ traps:{0:"Delfine leben im Wasser, sind aber Säugetiere. Sie säugen ihre Jungen mit Milch. Gesucht ist das Tier, das KEIN Säugetier ist.",1:"Die Fledermaus fliegt, ist aber ein Säugetier. Gesucht ist das Tier, das KEIN Säugetier ist.",3:"Der Igel ist ein Säugetier. Gesucht ist das Tier, das KEIN Säugetier ist."},
+ why:"Der Pinguin ist ein Vogel und legt Eier. Die anderen drei säugen ihre Jungen. Das Wort KEIN dreht die Frage um.",rule:'nicht'},
+{id:'s2',cat:'s',kind:'multi',tag:'Weltall',
+ text:"Kreuze {alle} Planeten an, die {näher an der Sonne} sind als die {Erde}.",
+ opts:["Merkur","Venus","Mars","Jupiter"],ok:[0,1],
+ why:"Die Reihenfolge von der Sonne aus: Merkur, Venus, Erde, Mars, Jupiter. Vor der Erde kommen nur Merkur und Venus. Mit „alle“ sind es mehr als einer.",rule:'nur'},
+{id:'s3',cat:'s',kind:'mc',tag:'Entwicklung',
+ text:"Ein Schmetterling entwickelt sich in vier Schritten: Ei, Raupe, Puppe, Schmetterling. Was kommt {direkt vor} der {Puppe}?",
+ opts:["Das Ei","Die Raupe","Der Schmetterling","Die Blüte"],ok:1,
+ traps:{0:"Das Ei kommt zwar davor, aber nicht direkt. Dazwischen liegt noch ein Schritt.",2:"Der Schmetterling kommt erst danach.",3:"Von einer Blüte steht im Text nichts."},
+ why:"Die Reihenfolge ist Ei, Raupe, Puppe, Schmetterling. Direkt vor der Puppe steht die Raupe. „Direkt vor“ ist genauer als „irgendwann vorher“.",rule:'reihenfolge'},
+{id:'s4',cat:'s',kind:'mc',tag:'Größen',
+ text:"Ein Elefant wiegt etwa {5 Tonnen}. Eine Tonne sind {1000 Kilogramm}. Wie viele {Kilogramm} wiegt der Elefant?",
+ opts:["5000 kg","5 kg","500 kg","5000 t"],ok:0,
+ traps:{1:"5 ist die Zahl in Tonnen. Du musst noch in Kilogramm umrechnen.",2:"Hier wurde mit 100 statt mit 1000 gerechnet.",3:"Die Zahl stimmt, aber die Einheit nicht. Gefragt waren Kilogramm, nicht Tonnen."},
+ why:"5 · 1000 kg = 5000 kg. Achte immer darauf, in welcher Einheit die Antwort stehen soll.",rule:'einheit'},
+{id:'s5',cat:'s',kind:'mc',tag:'Tiere im Zoo',
+ strike:["Der Zoo hat 12 Pinguine.","Pinguine fressen am liebsten Fisch.","5 der Pinguine sind Jungtiere.","Der Zoo öffnet um 9 Uhr.","Die Pinguine wohnen in einem Becken mit Felsen."],un:[1,3,4],
+ q:"Wie viele erwachsene Pinguine gibt es im Zoo?",
+ opts:["7","17","5","12"],ok:0,
+ traps:{1:"17 entsteht bei 12 + 5. Die Jungtiere gehören aber schon zu den 12.",2:"5 sind die Jungtiere. Gefragt waren die erwachsenen.",3:"12 sind alle Pinguine, auch die Jungtiere. Gefragt waren nur die erwachsenen."},
+ why:"Gebraucht werden nur 12 Pinguine insgesamt und 5 Jungtiere. 12 − 5 = 7 erwachsene Pinguine. Futter, Öffnungszeit und Becken sind überflüssig.",rule:'ueberfluss'},
+{id:'s6',cat:'s',kind:'mc',tag:'Tiere',
+ text:"Welche Aussage über Frösche ist {falsch}?",
+ opts:["Sie legen Eier ins Wasser.","Aus Kaulquappen werden Frösche.","Frösche sind Reptilien.","Sie können im Wasser und an Land leben."],ok:2,
+ trap:"Diese Aussage stimmt. Gesucht ist aber die Aussage, die FALSCH ist.",
+ why:"Frösche gehören zu den Amphibien, nicht zu den Reptilien. Bei „falsch“ suchst du die Aussage, die nicht stimmt, und nicht die, die stimmt.",rule:'nicht'},
+{id:'s7',cat:'s',kind:'mc',mode:'ask',tag:'Was sollst du tun?',
+ text:"Im Wald leben viele Tiere. Der Igel hält Winterschlaf, der Fuchs nicht. Die Lehrerin sagt: „Schreibe auf, welche {drei} Tiere {Winterschlaf} halten, und {begründe} das in {einem Satz}.“ Was sollst du {genau} tun?",
+ opts:["Drei Tiere mit Winterschlaf aufschreiben und das in einem Satz begründen.","Alle Tiere aufschreiben, die im Wald leben.","Aufschreiben, welche Tiere keinen Winterschlaf halten.","Einen Satz über den Fuchs schreiben."],ok:0,
+ traps:{1:"Es geht nicht um alle Waldtiere, sondern nur um Tiere mit Winterschlaf.",2:"Gefragt sind die Tiere, die Winterschlaf halten, nicht die, die wach bleiben.",3:"Der Fuchs hält keinen Winterschlaf. Er kommt nur in der Einleitung vor."},
+ why:"Die Aufgabe hat drei Teile: drei Tiere, mit Winterschlaf und ein Satz zur Begründung. Nur eine Antwort enthält alle Teile.",rule:'befehl'},
+{id:'s8',cat:'s',kind:'mc',tag:'Tabelle lesen',
+ text:"Regenmenge in dieser Woche: Montag {3 mm}, Dienstag {0 mm}, Mittwoch {7 mm}, Donnerstag {2 mm}, Freitag {7 mm}. An {welchen Tagen} hat es am {meisten} geregnet?",
+ opts:["Nur am Mittwoch","Nur am Freitag","Am Mittwoch und am Freitag","Am Dienstag"],ok:2,
+ traps:{0:"Mittwoch stimmt, aber Freitag hat genauso viel. Gefragt war „an welchen Tagen“, also vielleicht mehrere.",1:"Freitag stimmt, aber Mittwoch hat genauso viel.",3:"Am Dienstag hat es gar nicht geregnet. Das ist die kleinste Menge, nicht die größte."},
+ why:"7 mm ist die größte Menge, und sie steht zweimal in der Liste. „Welchen Tagen“ ist Mehrzahl und ein Hinweis, dass es mehr als einen Tag geben kann.",rule:'anzahl'},
+{id:'s9',cat:'s',kind:'mc',tag:'Weltall',
+ text:"Der Mond braucht etwa {27 Tage}, um einmal um die Erde zu laufen. Eine Woche hat {7 Tage}. Wie viele {volle Wochen} sind das?",
+ opts:["3","4","27","189"],ok:0,
+ traps:{1:"27 : 7 ist ungefähr 3,9. Gefragt sind aber nur volle Wochen. Die vierte Woche ist noch nicht voll.",2:"27 ist die Zahl der Tage, nicht der Wochen.",3:"189 entsteht durch 27 · 7. Hier musst du aber teilen."},
+ why:"3 volle Wochen sind 21 Tage. Dann bleiben 6 Tage übrig, die keine volle Woche mehr ergeben. Das Wort „volle“ entscheidet hier.",rule:'nur'},
+{id:'s10',cat:'s',kind:'order',tag:'Tiere im Garten',
+ text:"Tippe auf {alle} Tiere, die {fliegen} können, aber {nicht} auf die {Insekten}.",
+ items:[{t:"🐦",l:"Vogel"},{t:"🐝",l:"Biene"},{t:"🐕",l:"Hund"},{t:"🦉",l:"Eule"},{t:"🦋",l:"Schmetterling"},{t:"🐟",l:"Fisch"},{t:"🦅",l:"Adler"},{t:"🐢",l:"Schildkröte"}],
+ sol:[[0,3,6]],
+ why:"Fliegen können Vogel, Biene, Eule, Schmetterling und Adler. Biene und Schmetterling sind Insekten und fallen heraus. Übrig bleiben Vogel, Eule und Adler.",rule:'nicht'},
+
+/* ---------- ALLTAG ---------- */
+{id:'a1',cat:'a',kind:'mc',tag:'Rezept',
+ text:"Rezept für {4 Personen}: {200 g} Mehl, 2 Eier, 300 ml Milch. Du backst nur für {2 Personen}. Wie viel {Mehl} brauchst du?",
+ opts:["100 g","200 g","400 g","150 g"],ok:0,
+ traps:{1:"200 g ist die Menge für vier Personen. Du backst aber nur für zwei.",2:"Hier wurde verdoppelt statt halbiert. Für weniger Personen brauchst du weniger.",3:"150 g wäre ein Mittelweg. Zwei von vier Personen sind aber genau die Hälfte."},
+ why:"2 von 4 Personen ist die Hälfte. Die Hälfte von 200 g sind 100 g. Eier und Milch sind in dieser Frage nicht gefragt.",rule:'vergleich'},
+{id:'a2',cat:'a',kind:'mc',tag:'Uhrzeiten',
+ text:"Der Zug fährt um {14:20 Uhr} ab und braucht {45 Minuten}. Wann {kommt} er an?",
+ opts:["15:05 Uhr","14:65 Uhr","15:15 Uhr","13:35 Uhr"],ok:0,
+ traps:{1:"Eine Stunde hat nur 60 Minuten. 14:65 Uhr gibt es nicht.",2:"Von 14:20 Uhr aus sind das 55 Minuten. Der Zug braucht aber nur 45.",3:"Das ist 45 Minuten vor der Abfahrt. Der Zug kommt aber nach der Abfahrt an."},
+ why:"14:20 Uhr plus 40 Minuten sind 15:00 Uhr. Dann noch 5 Minuten, also 15:05 Uhr. „Ankommen“ heißt: nach der Abfahrt.",rule:'frage'},
+{id:'a3',cat:'a',kind:'mc',tag:'Spielregel',
+ text:"Spielregel: Du darfst {nur} dann würfeln, wenn du eine {rote Karte} hast. Mia hat eine {blaue} und eine {grüne} Karte. {Darf} Mia würfeln?",
+ opts:["Ja, sie hat ja zwei Karten.","Nein, sie hat keine rote Karte.","Ja, blau und grün sind auch Farben.","Das kann man nicht sagen."],ok:1,
+ traps:{0:"Es kommt nicht auf die Zahl der Karten an, sondern auf die Farbe.",2:"Die Regel verlangt eine ROTE Karte, nicht irgendeine Farbe.",3:"Man kann es sagen: Mia hat eine blaue und eine grüne Karte, also keine rote."},
+ why:"„Nur dann, wenn …“ ist eine strenge Bedingung. Ohne rote Karte gibt es keinen Wurf.",rule:'nur'},
+{id:'a4',cat:'a',kind:'mc',tag:'Einkaufen',
+ text:"Mama sagt: „Kauf alle Zutaten für den Kuchen, {außer} den {Zucker}. Den haben wir noch.“ Auf dem Zettel stehen: Mehl, Eier, Zucker, Butter. Was kaufst du {ein}?",
+ opts:["Mehl, Eier und Butter","Mehl, Eier, Zucker und Butter","Nur Zucker","Mehl und Eier"],ok:0,
+ traps:{1:"Den Zucker sollst du nicht kaufen. Mama sagt „außer den Zucker“.",2:"Das ist genau das, was du NICHT kaufen sollst.",3:"Die Butter fehlt hier. Sie steht auf dem Zettel und gehört nicht zur Ausnahme."},
+ why:"„Alle … außer …“ heißt: Du nimmst alles von der Liste und lässt nur das weg, was nach „außer“ kommt.",rule:'nicht'},
+{id:'a5',cat:'a',kind:'mc',tag:'Bastelanleitung',
+ text:"Bastelanleitung: Schneide das Papier {erst aus}, {nachdem} du es {bemalt} hast. Klebe es {zuletzt} auf die Karte. Was machst du als {Zweites}?",
+ opts:["Das Papier bemalen","Das Papier ausschneiden","Das Papier aufkleben","Die Karte falten"],ok:1,
+ traps:{0:"Bemalen kommt als Erstes. Ausgeschnitten wird erst danach.",2:"Aufkleben ist der letzte Schritt.",3:"Vom Falten steht in der Anleitung nichts."},
+ why:"Die Reihenfolge ist: 1. bemalen, 2. ausschneiden, 3. aufkleben. „Nachdem“ und „zuletzt“ legen sie fest.",rule:'reihenfolge'},
+{id:'a6',cat:'a',kind:'mc',tag:'Eintritt',
+ text:"Kinder bis {6 Jahre} haben {freien Eintritt}. Kinder von {7 bis 12} Jahren zahlen {4 €}. Ab {13 Jahren} zahlen alle {8 €}. Ben ist {9}, seine Schwester {6} und sein Cousin {13}. Was zahlen {alle drei zusammen}?",
+ opts:["12 €","16 €","20 €","8 €"],ok:0,
+ traps:{1:"Hier hat die Schwester auch bezahlt. Sie ist 6 und hat freien Eintritt.",2:"20 € entsteht, wenn Ben als Erwachsener zählt. Mit 9 Jahren zahlt er aber nur 4 €.",3:"8 € zahlt nur der Cousin. Ben muss auch 4 € bezahlen."},
+ why:"Ben (9 Jahre): 4 €. Schwester (6 Jahre): 0 €. Cousin (13 Jahre): 8 €. Zusammen 4 + 0 + 8 = 12 €.",rule:'gesamt'},
+{id:'a7',cat:'a',kind:'mc',tag:'Aushang',
+ text:"Am Bus-Aushang steht: Die Linie 5 fährt {nicht} am {Sonntag} und {nicht} an {Feiertagen}. Heute ist {Samstag} und kein Feiertag. {Fährt} die Linie 5 heute?",
+ opts:["Ja","Nein","Nur am Sonntag","Nur an Feiertagen"],ok:0,
+ traps:{1:"Die Linie fährt nicht am Sonntag und nicht an Feiertagen. Heute ist aber Samstag und kein Feiertag.",2:"Am Sonntag fährt sie gerade nicht.",3:"An Feiertagen fährt sie gerade nicht."},
+ why:"Die beiden NICHT gelten nur für Sonntag und Feiertage. Samstag ist keins von beiden, also fährt die Linie.",rule:'nicht'},
+{id:'a8',cat:'a',kind:'mc',tag:'Taschengeld',
+ text:"Ein Eis kostet {1,50 €}. Mia hat {5 €}. Wie viele Eis kann sie {höchstens} kaufen?",
+ opts:["3","4","5","3,33"],ok:0,
+ traps:{1:"4 Eis würden 6 € kosten. Mia hat nur 5 €.",2:"5 Eis würden 7,50 € kosten. Mia hat nur 5 €.",3:"Man kann keine halben Eis kaufen. „Höchstens“ heißt: so viele ganze Eis, wie das Geld reicht."},
+ why:"3 Eis kosten 4,50 €. Das Geld reicht. Ein viertes Eis würde 6 € kosten. Das Wort „höchstens“ verlangt ein ganzes Ergebnis.",rule:'nur'},
+{id:'a9',cat:'a',kind:'mc',tag:'Kalender',
+ text:"Heute ist {Mittwoch}. Die Klassenfahrt beginnt in {10 Tagen}. An welchem {Wochentag} beginnt sie?",
+ opts:["Samstag","Donnerstag","Mittwoch","Sonntag"],ok:0,
+ traps:{1:"Donnerstag wäre in 1 Tag oder in 8 Tagen.",2:"Mittwoch wäre in 7 Tagen. Die Klassenfahrt beginnt aber in 10.",3:"Sonntag wäre in 4 oder in 11 Tagen."},
+ why:"Nach 7 Tagen ist wieder Mittwoch. Dann noch 3 Tage: Donnerstag, Freitag, Samstag. Die Klassenfahrt startet an einem Samstag.",rule:'frage'},
+{id:'a10',cat:'a',kind:'mc',mode:'check',tag:'Antwort-Check',
+ text:"Aufgabe: „Wie viel kostet {ein} Heft?“ | 3 Hefte kosten zusammen 6 €. | Lena schreibt: „{3 Hefte kosten 6 €.}“ | Was ist an Lenas Antwort {falsch}?",
+ opts:["Sie hat falsch gerechnet.","Sie nennt den Preis für 3 Hefte, gefragt war aber der Preis für ein Heft.","Es fehlt ein Rechenzeichen.","Nichts, die Antwort passt."],ok:1,
+ traps:{0:"Lena hat gar nicht gerechnet. Sie hat nur die Angabe aus der Aufgabe wiederholt.",2:"Ein Rechenzeichen ist nicht das Problem. Die Antwort passt nicht zur Frage.",3:"Die Antwort wiederholt nur, was in der Aufgabe schon steht. Gefragt war der Preis für ein Heft."},
+ why:"Richtig wäre „Ein Heft kostet 2 €.“ Ein Blick zurück auf die Frage zeigt: Die Antwort muss genau das nennen, was gefragt war.",rule:'antwortform'},
+{id:'a11',cat:'a',kind:'multi',tag:'Schulausflug',
+ text:"Auf dem Zettel steht: Bitte {nicht} vergessen: Rucksack und Trinkflasche. Bitte {nicht} mitbringen: Handy und Süßigkeiten. Kreuze {alle} Dinge an, die du {mitnimmst}.",
+ opts:["Rucksack","Handy","Trinkflasche","Süßigkeiten"],ok:[0,2],
+ why:"„Nicht vergessen“ heißt: mitnehmen. „Nicht mitbringen“ heißt: zu Hause lassen. Das Wort NICHT bedeutet hier zweimal etwas anderes.",rule:'nicht'},
+{id:'a12',cat:'a',kind:'mc',tag:'Klassenkasse',
+ text:"Die Klasse hat {24} Kinder. {Jedes} Kind zahlt {jeweils 3 €} in die Klassenkasse. Davon werden {20 €} für Bastelmaterial ausgegeben. Wie viel Geld ist {danach} noch in der Kasse?",
+ opts:["52 €","72 €","4 €","20 €"],ok:0,
+ traps:{1:"72 € ist alles, was eingezahlt wurde. Davon sind aber 20 € schon ausgegeben.",2:"4 entsteht bei 24 − 20. Das sind aber Kinder minus Euro, das passt nicht zusammen.",3:"20 € ist das, was ausgegeben wurde, nicht das, was übrig ist."},
+ why:"24 Kinder · 3 € = 72 €. Davon gehen 20 € ab: 72 € − 20 € = 52 €. „Jeweils“ heißt, dass jedes Kind seinen eigenen Betrag zahlt.",rule:'gesamt'},
+{id:'o1',cat:'a',kind:'order',tag:'Agenten-Training',
+ text:"Tippe {zuerst} auf alle {Sterne}. Tippe {danach} auf den {Mond}. Tippe auf die {Sonne} {nicht}.",
+ items:[{t:"⭐",l:"Stern"},{t:"☀️",l:"Sonne"},{t:"⭐",l:"Stern"},{t:"🌙",l:"Mond"},{t:"☁️",l:"Wolke"},{t:"⭐",l:"Stern"}],
+ sol:[[0,2,5],[3]],
+ why:"Erst alle drei Sterne (in beliebiger Reihenfolge), dann der Mond. Sonne und Wolke bleiben liegen.",rule:'reihenfolge'},
+{id:'o2',cat:'a',kind:'order',tag:'Agenten-Training',
+ text:"Tippe auf alle {Kreise}, die {nicht blau} sind. Quadrate {zählen nicht}.",
+ items:[{t:"🔴",l:"roter Kreis"},{t:"🟦",l:"blaues Quadrat"},{t:"🔵",l:"blauer Kreis"},{t:"🟩",l:"grünes Quadrat"},{t:"🟢",l:"grüner Kreis"},{t:"🟥",l:"rotes Quadrat"},{t:"🟡",l:"gelber Kreis"},{t:"🟨",l:"gelbes Quadrat"}],
+ sol:[[0,4,6]],
+ why:"Kreise sind rot, blau, grün und gelb. Der blaue fällt weg. Alle Quadrate bleiben liegen, auch die roten, grünen und gelben.",rule:'nicht'},
+{id:'g1',cat:'a',kind:'grid',tag:'Weg beschreiben',
+ text:"Die Katze startet auf ihrem Feld. Sie geht {2 Felder nach rechts} und {danach} {3 Felder nach oben}. Tippe auf das Feld, auf dem sie {ankommt}.",
+ cols:5,rows:5,start:[1,3],startEmoji:"🐱",items:[{c:3,r:3,t:"🐟"},{c:4,r:0,t:"🏠"},{c:2,r:1,t:"🌳"},{c:1,r:0,t:"🐦"}],
+ ans:[3,0],path:[[2,3],[3,3],[3,2],[3,1]],
+ why:"Die Katze steht in der zweiten Spalte von links. Zwei Felder nach rechts ist die vierte Spalte (dort liegt der Fisch). Von dort drei Felder nach oben ist die oberste Reihe.",rule:'reihenfolge'},
+{id:'g2',cat:'a',kind:'grid',tag:'Weg beschreiben',
+ text:"Du startest bei der Figur. Gehe {zuerst} 3 Felder nach {oben}, {dann} 2 Felder nach {rechts} und {zuletzt} 1 Feld nach {unten}. Wo {landest} du?",
+ cols:5,rows:5,start:[0,4],startEmoji:"🧒",items:[{c:0,r:1,t:"🌳"},{c:2,r:1,t:"⭐"},{c:4,r:4,t:"🏁"},{c:3,r:2,t:"🏠"}],
+ ans:[2,2],path:[[0,3],[0,2],[0,1],[1,1],[2,1]],
+ why:"Von unten links drei Felder hoch (bis zum Baum), zwei nach rechts (bis zum Stern) und dann noch ein Feld nach unten. Wer beim Stern stehen bleibt, hat den letzten Schritt überlesen.",rule:'reihenfolge'}
+];
+/*TASKS-END*/
+
+const CATS={
+  m:{n:'Mathe',e:'🔢',d:'Zahlen, Größen und Rechengeschichten'},
+  d:{n:'Deutsch',e:'✏️',d:'Wörter, Sätze und Aufgaben im Heft'},
+  s:{n:'Sachkunde',e:'🌍',d:'Tiere, Natur und Weltall'},
+  a:{n:'Alltag',e:'🎒',d:'Einkaufen, Regeln, Wege und Zeit'},
+  b:{n:'Mathe-Babo',e:'🧮',d:'Kopfrechnen mit großen Zahlen'}
+};
+/* Schwierigkeit je Fall: 1 leicht, 2 normal, 3 knifflig */
+const LV={m1:1,m2:1,m3:2,m4:2,m5:1,m6:3,m7:3,m8:1,m9:3,m10:2,m11:2,m12:1,o3:2,
+  d1:1,d2:1,d3:2,d4:2,d5:1,d6:2,d7:2,d8:2,d9:3,d10:3,d11:1,
+  s1:1,s2:2,s3:1,s4:1,s5:3,s6:1,s7:3,s8:3,s9:3,s10:2,
+  a1:1,a2:2,a3:2,a4:1,a5:2,a6:3,a7:3,a8:2,a9:3,a10:2,a11:3,a12:2,o1:1,o2:2,g1:1,g2:3};
+const LEVELS=[
+  ['leicht','Leicht','Kürzere Aufgaben mit einer Falle. Lupo gibt dir auf Wunsch einen Tipp.','Mathe-Babo: glatte Hunderter, zum Beispiel 6700 + 500.'],
+  ['normal','Normal','Aufgaben wie in der Klassenarbeit, mit ein bis zwei Fallen.','Mathe-Babo: über die Tausendermarke und mit Zehnern, zum Beispiel 5500 + 480.'],
+  ['knifflig','Knifflig','Längere Aufgaben mit mehreren Schritten und mehreren Fallen. Ohne Tipp.','Mathe-Babo: krumme Zahlen, zum Beispiel 6005 − 7 oder 10.000 − 8.']
+];
+/* Tor-Regel: leicht 30, normal 20, knifflig 10 richtige Antworten = 1 Tor.
+   Gerechnet wird in Einheiten (60 = 1 Tor): leicht zählt 2, normal 3, knifflig 6, damit sich die Stufen mischen lassen. */
+const TOR_UNITS=60;
+const TOR_W={leicht:2,normal:3,knifflig:6};
+const TOR_NEED={leicht:30,normal:20,knifflig:10};
+const RANKS=[[0,'Rekrut'],[40,'Nachwuchs-Detektiv'],[120,'Agent'],[260,'Spezial-Agent'],[450,'Chef-Detektiv'],[700,'Lupen-Legende']];
+
+/* ============================== HELFER ============================== */
+const app=document.getElementById('app');
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const plural=(n,s,p)=>n===1?s:p;
+const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const exHTML=s=>esc(s).replace(/\{([^}]*)\}/g,'<mark>$1</mark>');
+const rankOf=p=>{let i=0;RANKS.forEach((r,k)=>{if(p>=r[0])i=k});return i};
+
+/* Speicher. In der Torjäger-App (lupen.html im iframe) gehen Spielstand und Tore über die App: window.parent.__lupenBridge
+   legt den Stand im geteilten Speicher ab (cfg/lupen) und bucht die Tore. Allein geöffnet: nur dieser Browser (Präfix torj-, gleiche Herkunft wie die Schwester-App). */
+const KEY='torj-lupen-v1';
+const BR=(()=>{try{const p=window.parent;return p&&p!==window&&p.__lupenBridge||null}catch(e){return null}})();
+const fresh=(name,level)=>({name:name||'Ben',level:level||'normal',pts:0,right:0,units:0,seen:{},rules:{},rounds:0,babo:{ok:0,fail:0}});
+let S=fresh();
+try{const r=BR?BR.load():JSON.parse(localStorage.getItem(KEY)||'null');if(r&&typeof r==='object')S=Object.assign(S,r)}catch(e){}
+function persist(){if(BR){try{BR.save(JSON.parse(JSON.stringify(S)))}catch(e){}return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(BR)window.lupenOnGoal=n=>BR.goal(n);
+
+let round=null;
+
+/* Tore: je nach Stufe 30/20/10 richtige Antworten (in allen Aufträgen und im Mathe-Babo) = 1 Tor.
+   Die Torjäger-App kann sich mit window.lupenOnGoal einklinken. */
+const torW=()=>TOR_W[S.level]||3;
+const torN=()=>Math.floor((S.units||0)/TOR_UNITS);
+const torRest=()=>TOR_UNITS-((S.units||0)%TOR_UNITS);
+const toNext=()=>Math.ceil(torRest()/torW());
+function addRight(){
+  const before=torN();
+  S.right=(S.right||0)+1;S.units=(S.units||0)+torW();persist();
+  const goal=torN()>before;
+  if(goal&&typeof window.lupenOnGoal==='function'){try{window.lupenOnGoal(torN())}catch(e){}}
+  return goal;
+}
+const torLabel=()=>`${torN()} ${plural(torN(),'Tor','Tore')}, noch ${toNext()} richtige ${plural(toNext(),'Antwort','Antworten')} bis zum nächsten Tor`;
+const torChip=()=>`<div class="chip-pts" id="tor" role="img" aria-label="${torLabel()}">⚽ ${torN()}</div>`;
+function updTor(pop){
+  const c=$('#tor');if(!c)return;
+  c.textContent='⚽ '+torN();c.setAttribute('aria-label',torLabel());
+  if(pop){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}
+}
+const goalHTML=()=>`<div class="goal" role="status">⚽ TOOOR! Das ist Tor Nummer ${torN()}!</div>`;
+const lvDesc=()=>{const l=LEVELS.find(x=>x[0]===S.level)||LEVELS[1];return l[2]+' '+l[3]+` Für ein Tor brauchst du hier ${TOR_NEED[S.level]||20} richtige Antworten.`};
+const lvName=()=>(LEVELS.find(x=>x[0]===S.level)||LEVELS[1])[1];
+
+/* Text in Wörter zerlegen, {…} = Schlüsselwort */
+function parse(str){
+  const paras=[[]];let inKey=false,idx=0;
+  str.split(/\s+/).filter(Boolean).forEach(raw=>{
+    if(raw==='|'){paras.push([]);return}
+    if(raw.includes('{'))inKey=true;
+    paras[paras.length-1].push({w:raw.replace(/[{}]/g,''),key:inKey,i:idx++});
+    if(raw.includes('}'))inKey=false;
+  });
+  return paras;
+}
+function wordsHTML(paras,interactive){
+  return paras.map(p=>'<p>'+p.map(t=>`<span class="w" data-i="${t.i}"${interactive?' role="button" tabindex="0" aria-pressed="false"':''}>${esc(t.w)}</span>`).join(' ')+'</p>').join('');
+}
+function bindWords(box,onChange){
+  const toggle=n=>{
+    if(box.classList.contains('locked'))return;
+    const on=n.classList.toggle('on');n.setAttribute('aria-pressed',on?'true':'false');
+    if(onChange)onChange();
+  };
+  box.addEventListener('click',e=>{const n=e.target.closest('.w');if(n&&box.contains(n))toggle(n)});
+  box.addEventListener('keydown',e=>{
+    if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('w')){e.preventDefault();toggle(e.target)}
+  });
+}
+
+/* Lupo, die Lupe */
+function lupo(mood){
+  const [px,py]=({neutral:[1,2],happy:[0,-1],oops:[0,3],think:[-4,-4]})[mood]||[1,2];
+  const mouth={
+    neutral:'<path d="M45 76 Q58 84 71 76" class="lp-m"/>',
+    happy:'<path d="M42 72 Q58 98 74 72 Z" class="lp-m lp-open"/>',
+    oops:'<ellipse cx="58" cy="82" rx="6" ry="8" class="lp-m lp-open"/>',
+    think:'<path d="M47 82 L69 79" class="lp-m"/>'
+  }[mood]||'';
+  const brows={
+    oops:'<path d="M32 43 L50 36 M84 43 L66 36" class="lp-b"/>',
+    think:'<path d="M32 38 Q42 29 52 36 M66 38 L82 36" class="lp-b"/>'
+  }[mood]||'';
+  return `<svg viewBox="0 0 130 150" role="img" aria-label="Lupo, die Lupe"><line x1="90" y1="92" x2="120" y2="128" class="lp-h"/><circle cx="58" cy="58" r="44" class="lp-rim"/><path d="M30 42 Q36 26 54 22" class="lp-shine"/><ellipse cx="44" cy="54" rx="11" ry="13" class="lp-eye"/><ellipse cx="72" cy="54" rx="11" ry="13" class="lp-eye"/><circle cx="${44+px}" cy="${54+py}" r="5" class="lp-pup"/><circle cx="${72+px}" cy="${54+py}" r="5" class="lp-pup"/>${brows}${mouth}</svg>`;
+}
+
+function confetti(n){
+  if(reduced)return;
+  const box=document.createElement('div');box.className='confetti';box.setAttribute('aria-hidden','true');
+  const cols=['#ffe45c','#2f55d4','#1c8a4f','#d3302b','#ff9f43','#8e5bd6'];
+  for(let i=0;i<(n||36);i++){
+    const s=document.createElement('i');
+    s.style.setProperty('--x',(Math.random()*100)+'vw');
+    s.style.setProperty('--dx',(Math.random()*160-80)+'px');
+    s.style.setProperty('--r',(Math.random()*720-360)+'deg');
+    s.style.setProperty('--d',(0.9+Math.random()*0.9)+'s');
+    s.style.background=cols[i%cols.length];
+    box.appendChild(s);
+  }
+  document.body.appendChild(box);setTimeout(()=>box.remove(),2300);
+}
+
+/* ============================== ZENTRALE ============================== */
+function showHome(){
+  round=null;window.scrollTo({top:0});
+  const ri=rankOf(S.pts),cur=RANKS[ri],nxt=RANKS[ri+1];
+  const prog=nxt?Math.round((S.pts-cur[0])/(nxt[0]-cur[0])*100):100;
+  const seenN=c=>TASKS.filter(t=>(c==='x'||t.cat===c)&&S.seen[t.id]).length;
+  const totN=c=>TASKS.filter(t=>c==='x'||t.cat===c).length;
+  const ruleN=Object.keys(S.rules).length;
+  const tp=TOR_UNITS-torRest();
+  app.innerHTML=`<div class="page">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Geheimauftrag für Genau-Leser</p>
+      <h1>Lupen-<span class="mk">Agentur</span></h1>
+      <p class="lede">Jede Aufgabe hat eine kleine Falle. Wer genau liest, findet sie. Hilf Lupo, alle Fälle zu lösen.</p>
+    </div>
+    <div class="hero-lupo lupo" aria-hidden="false">${lupo('happy')}</div>
+  </header>
+
+  <section class="card agent" aria-label="Dein Agentenstatus">
+    <div>
+      <h2>Agent ${esc(S.name)}</h2>
+      <p class="rank">${cur[1]}</p>
+      <div class="meterbox">
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog}"><i style="width:${prog}%"></i></div>
+        <small>${nxt?`${S.pts} Punkte. Noch ${nxt[0]-S.pts} bis „${nxt[1]}“.`:`${S.pts} Punkte. Höchster Rang erreicht.`}</small>
+      </div>
+      <div class="meterbox">
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${TOR_UNITS}" aria-valuenow="${tp}"><i style="width:${Math.round(tp/TOR_UNITS*100)}%"></i></div>
+        <small>⚽ ${torN()} ${plural(torN(),'Tor','Tore')}. Auf dieser Stufe noch ${toNext()} richtige ${plural(toNext(),'Antwort','Antworten')} bis zum nächsten Tor.</small>
+      </div>
+      <div class="row"><label for="name">Dein Agentenname</label><input id="name" type="text" maxlength="14" value="${esc(S.name)}" autocomplete="off"></div>
+    </div>
+    <button class="btn" id="book">Notizbuch<br><small>${ruleN} von ${Object.keys(RULES).length} Regeln</small></button>
+  </section>
+
+  <section class="card lvl" aria-labelledby="h-lvl">
+    <div class="sec-h"><h2 id="h-lvl">Wie knifflig soll es sein?</h2></div>
+    <div class="seg" role="radiogroup" aria-label="Schwierigkeitsstufe">${LEVELS.map(l=>`<button type="button" class="segb" role="radio" aria-checked="${S.level===l[0]}" data-lv="${l[0]}">${l[1]}</button>`).join('')}</div>
+    <p class="lvd" id="lvd">${esc(lvDesc())}</p>
+  </section>
+
+  <section aria-labelledby="h-cases">
+    <div class="sec-h"><h2 id="h-cases">Wähle deinen Fall</h2><small>8 Aufgaben pro Auftrag, keine Uhr, kein Stress.</small></div>
+    <div class="cases">
+      <button class="case mix" data-cat="x"><span class="em">🕵️</span><span><b>Gemischter Auftrag</b><br><small>Aufgaben aus allen Fächern</small></span><span class="go">Los geht’s</span></button>
+      ${Object.keys(CATS).filter(c=>c!=='b').map(c=>`<button class="case" data-cat="${c}"><span class="em">${CATS[c].e}</span><b>${CATS[c].n}</b><small>${CATS[c].d}</small><span class="cnt">${seenN(c)} von ${totN(c)} gelöst</span></button>`).join('')}
+      <button class="case bonus" id="babo"><span class="em">🧮</span><span><span class="chip cat">Bonus</span><br><b>Mathe-Babo</b><br><small>Kopfrechnen mit großen Zahlen. Ohne Ende und ohne Uhr. Jede richtige Antwort zählt für dein nächstes Tor.</small><br><span class="cnt">${(S.babo&&S.babo.ok)||0} richtig gelöst</span></span><span class="go">Los geht’s</span></button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-lupe">
+    <h2 id="h-lupe">Die LUPE-Methode</h2>
+    <ol class="lupe">
+      <li><span class="L" aria-hidden="true">L</span><div><b>Lies alles.</b><span>Ganz bis zum Punkt. Auch den letzten Satz.</span></div></li>
+      <li><span class="L" aria-hidden="true">U</span><div><b>Unterstreiche.</b><span>In der Arbeit mit Bleistift: Zahlen, Fragewort und kleine Wörter wie NICHT, NUR, ZUERST.</span></div></li>
+      <li><span class="L" aria-hidden="true">P</span><div><b>Prüfe die Frage.</b><span>Was soll am Ende herauskommen? Eine Zahl, ein Satz, mehrere Dinge?</span></div></li>
+      <li><span class="L" aria-hidden="true">E</span><div><b>Erst dann lösen.</b><span>Und zum Schluss: Habe ich genau das beantwortet, was gefragt war?</span></div></li>
+    </ol>
+  </section>
+  </div>`;
+  $$('.case[data-cat]').forEach(b=>b.onclick=()=>startRound(b.dataset.cat));
+  $('#babo').onclick=showBabo;
+  $$('.segb').forEach(b=>b.onclick=()=>{
+    S.level=b.dataset.lv;persist();
+    $$('.segb').forEach(x=>x.setAttribute('aria-checked',x===b?'true':'false'));
+    $('#lvd').textContent=lvDesc();
+  });
+  $('#book').onclick=showBook;
+  $('#name').addEventListener('change',e=>{S.name=(e.target.value.trim()||'Agent').slice(0,14);persist();showHome()});
+}
+
+/* ============================== RUNDE ============================== */
+function kindKey(t){return t.kind+(t.strike?'s':'')+(t.mode||'')}
+function buildRound(cat){
+  const tl={leicht:1,normal:2,knifflig:3}[S.level]||2;
+  const take=(arr,n)=>arr.map(t=>({t,s:Math.abs((LV[t.id]||2)-tl)*10+(S.seen[t.id]?4:0)+Math.random()*3})).sort((a,b)=>a.s-b.s).slice(0,n).map(x=>x.t);
+  let tasks;
+  if(cat==='x')tasks=[].concat(...['m','d','s','a'].map(c=>take(TASKS.filter(t=>t.cat===c),2)));
+  else tasks=take(TASKS.filter(t=>t.cat===cat),8);
+  tasks=shuffle(tasks);
+  for(let i=1;i<tasks.length;i++){
+    if(kindKey(tasks[i])===kindKey(tasks[i-1])){
+      const j=tasks.findIndex((t,k)=>k>i&&kindKey(t)!==kindKey(tasks[i-1]));
+      if(j>-1){const x=tasks[i];tasks[i]=tasks[j];tasks[j]=x}
+    }
+  }
+  return tasks;
+}
+function startRound(cat){
+  round={cat,tasks:buildRound(cat),i:0,pts:0,results:[],fails:[],keysHit:0,keysAll:0,tore:0,startRank:rankOf(S.pts)};
+  showTask();
+}
+
+function say(html,mood){
+  const b=$('#say');if(b)b.innerHTML=html;
+  const l=$('#lupo');if(l){l.innerHTML=lupo(mood||'neutral')}
+}
+function award(st,n){
+  if(!n)return;
+  st.pts+=n;S.pts+=n;round.pts+=n;persist();
+  const p=$('#pts');if(p){p.textContent='★ '+S.pts;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}
+}
+
+function showTask(){
+  const t=round.tasks[round.i];
+  const st={t,tries:0,pts:0,done:false};
+  window.scrollTo({top:0});
+  const pips=round.tasks.map((_,i)=>`<span class="pip ${i<round.results.length?round.results[i]:(i===round.i?'cur':'')}"></span>`).join('');
+  app.innerHTML=`<div class="wrap">
+  <div class="topbar">
+    <button class="btn small" id="exit">Zentrale</button>
+    <div class="pips" role="img" aria-label="Fall ${round.i+1} von ${round.tasks.length}">${pips}</div>
+    <div class="chip-pts" id="pts" aria-label="Punkte">★ ${S.pts}</div>${torChip()}
+  </div>
+  <div class="stage">
+    <aside class="coach"><div class="lupo" id="lupo"></div><div class="bubble" id="say" role="status" aria-live="polite"></div></aside>
+    <section class="board"><article class="paper">
+      <div class="chips"><span class="chip cat">${CATS[t.cat].n}</span><span class="chip">${esc(t.tag)}</span>${S.level==='leicht'?'<button type="button" class="btn small" id="tipp">Tipp von Lupo</button>':''}</div>
+      <div id="phaseA"></div><div id="phaseB" hidden></div><div id="fb" hidden></div>
+    </article></section>
+  </div></div>`;
+  $('#exit').onclick=showHome;
+  say(pick([`Neuer Fall! Lies in Ruhe, ganz bis zum Punkt. Dann antworte.`,`Fall ${round.i+1} von ${round.tasks.length}. Nimm dir Zeit, hier gibt es keine Uhr.`,`Lies die Aufgabe ganz genau. Die Falle versteckt sich gern in kleinen Wörtern.`]),'think');
+  const tb=$('#tipp');
+  if(tb)tb.onclick=()=>say(`Tipp: ${esc(RULES[t.rule].t)}. ${esc(RULES[t.rule].x)}`,'think');
+  phaseA(st,()=>phaseB(st));
+}
+
+/* ---------- Schritt 1: Lupe oder Durchstreichen ---------- */
+function phaseA(st,next){
+  const t=st.t,A=$('#phaseA');
+  if(t.strike){strikePhase(st,next);return}
+  const src=t.kind==='tap'?t.instr:t.text;
+  const paras=parse(src);
+  st.hasKeys=paras.flat().some(x=>x.key);
+  A.innerHTML=`<div class="task" id="txt">${wordsHTML(paras,false)}</div>`;
+  next();
+}
+/* Nach der Antwort: zeigt, welche Wörter der Aufgabe den Unterschied gemacht haben */
+function showKeys(st){
+  const box=$('#txt');if(!box||!st.hasKeys)return;
+  const paras=parse(st.t.kind==='tap'?st.t.instr:st.t.text);
+  paras.flat().forEach(tk=>{if(tk.key){const n=box.querySelector(`.w[data-i="${tk.i}"]`);if(n)n.classList.add('on')}});
+  box.insertAdjacentHTML('afterend','<p class="keycap">Das waren die Wörter, auf die es ankam.</p>');
+}
+
+function strikePhase(st,next){
+  const t=st.t,A=$('#phaseA');let tries=0;
+  A.innerHTML=`<p class="step"><b>Schritt 1</b>Welche Sätze brauchst du <u>nicht</u>? Tippe sie an. Dann werden sie durchgestrichen.</p>
+    <div class="sents" id="sents">${t.strike.map((s,i)=>`<button class="sent" data-i="${i}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
+    <div class="qbox"><span class="ql">Die Frage</span>${esc(t.q)}</div>
+    <div class="actions"><span class="count" id="cnt">Noch nichts durchgestrichen.</span><button class="btn primary" id="sgo" disabled>Durchstreichen prüfen</button></div>
+    <div class="note" id="snote" hidden></div>`;
+  const box=$('#sents'),go=$('#sgo'),note=$('#snote');
+  const unSet=new Set(t.un);
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('.sent');if(!b||b.disabled)return;
+    b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');
+    const n=$$('.sent[aria-pressed="true"]',box).length;
+    $('#cnt').textContent=n?`${n} ${plural(n,'Satz','Sätze')} durchgestrichen`:'Noch nichts durchgestrichen.';
+    go.disabled=!n;note.hidden=true;
+  });
+  const finishStrike=()=>{
+    $$('.sent',box).forEach(b=>{
+      const i=+b.dataset.i;b.disabled=true;
+      b.setAttribute('aria-pressed',unSet.has(i)?'true':'false');
+      if(!unSet.has(i))b.classList.add('keep');
+    });
+    $('.actions',A).hidden=true;note.hidden=true;
+  };
+  go.onclick=()=>{
+    tries++;
+    let wrong=0,miss=0;
+    $$('.sent',box).forEach(b=>{const on=b.getAttribute('aria-pressed')==='true',i=+b.dataset.i;if(on&&!unSet.has(i))wrong++;if(!on&&unSet.has(i))miss++});
+    if(!wrong&&!miss){
+      finishStrike();award(st,tries===1?3:1);
+      say(`Genau. Übrig bleiben nur die Sätze, die du brauchst. Jetzt kannst du lösen.`,'happy');next();return;
+    }
+    if(tries>=2){
+      finishStrike();
+      say(`Die grünen Sätze brauchst du, die durchgestrichenen nicht. Jetzt kannst du lösen.`,'oops');next();return;
+    }
+    const parts=[];
+    if(wrong)parts.push(`${wrong} ${plural(wrong,'Satz ist','Sätze sind')} durchgestrichen, den du doch brauchst.`);
+    if(miss)parts.push(`Es ${plural(miss,'fehlt noch ein Satz','fehlen noch Sätze')}, den du nicht brauchst.`);
+    note.textContent=parts.join(' ')+' Lies die Frage noch einmal.';note.hidden=false;note.classList.remove('shake');void note.offsetWidth;note.classList.add('shake');
+    say(`Fast. Frag dich bei jedem Satz: Brauche ich das für die Frage?`,'oops');
+  };
+}
+
+/* ---------- Schritt 2 ---------- */
+function phaseB(st){
+  const t=st.t,B=$('#phaseB');B.hidden=false;
+  ({mc:phaseMC,multi:phaseMC,tap:phaseTap,order:phaseOrder,grid:phaseGrid})[t.kind](st);
+}
+function noteShow(msg){const n=$('#note');n.textContent=msg;n.hidden=false;n.classList.remove('shake');void n.offsetWidth;n.classList.add('shake')}
+
+function phaseMC(st){
+  const t=st.t,B=$('#phaseB'),multi=t.kind==='multi';
+  const okSet=new Set([].concat(t.ok));
+  const order=shuffle(t.opts.map((_,i)=>i));
+  const lbl=t.mode==='ask'?'Was wird hier genau verlangt? Wähle die passende Antwort.'
+    :t.mode==='check'?'Lies die Antwort kritisch. Wähle, was stimmt.'
+    :multi?'Kreuze an. Es können mehrere Antworten richtig sein.'
+    :t.strike?'Jetzt kannst du lösen. Nimm nur, was übrig geblieben ist.'
+    :'Lies die Frage noch einmal. Dann wähle deine Antwort.';
+  B.innerHTML=`<p class="step">${t.strike?'<b>Schritt 2</b>':''}${lbl}</p>
+    <div class="opts" id="opts">${order.map((oi,k)=>`<button class="opt${multi?' multi':''}" data-i="${oi}" aria-pressed="false"><span class="ltr">${multi?'':'ABCD'[k]}</span><span class="ot">${esc(t.opts[oi])}</span></button>`).join('')}</div>
+    <div class="actions"><span class="count"></span><button class="btn primary" id="go" disabled>Antwort prüfen</button></div>
+    <div class="note" id="note" hidden></div>`;
+  const opts=$('#opts'),go=$('#go');
+  const lock=()=>{$$('.opt',opts).forEach(b=>b.disabled=true);go.disabled=true};
+  opts.addEventListener('click',e=>{
+    const b=e.target.closest('.opt');if(!b||b.disabled||st.done)return;
+    if(multi)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');
+    else $$('.opt',opts).forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+    $('#note').hidden=true;
+    go.disabled=!$$('.opt[aria-pressed="true"]',opts).length;
+  });
+  go.onclick=()=>{
+    if(st.done)return;
+    const chosen=$$('.opt[aria-pressed="true"]',opts);
+    if(!chosen.length)return;
+    if(multi&&t.n&&chosen.length!==t.n){
+      noteShow('Lies die Aufgabe noch einmal. Wie viele Antworten sollst du ankreuzen?');
+      say('Zähl nach: Wie viele Kreuze verlangt die Aufgabe?','think');return;
+    }
+    st.tries++;
+    const idx=chosen.map(b=>+b.dataset.i);
+    const right=idx.length===okSet.size&&idx.every(i=>okSet.has(i));
+    if(right){
+      chosen.forEach(b=>b.classList.add('right'));lock();
+      award(st,st.tries===1?3:1);end(st,st.tries===1?'ok':'mid');return;
+    }
+    if(st.tries>=2){
+      $$('.opt',opts).forEach(b=>{
+        const i=+b.dataset.i;
+        if(okSet.has(i))b.classList.add('right');
+        else if(b.getAttribute('aria-pressed')==='true')b.classList.add('wrong');
+      });
+      lock();end(st,'bad');return;
+    }
+    if(multi){
+      const good=idx.filter(i=>okSet.has(i)).length;
+      noteShow(`${good} von ${idx.length} ${plural(idx.length,'Kreuz ist','Kreuzen ist')} richtig. Lies noch einmal und prüfe jede Antwort einzeln.`);
+      say('Fast! Prüfe jede Antwort einzeln gegen die Aufgabe.','oops');
+    }else{
+      const b=chosen[0],i=+b.dataset.i;
+      b.classList.add('wrong');b.disabled=true;b.setAttribute('aria-pressed','false');
+      go.disabled=true;
+      const m=(t.traps&&t.traps[i])||t.trap||'Das passt nicht zur Frage.';
+      noteShow(m+' Lies noch einmal und versuch es mit den anderen Antworten.');
+      say('Hoppla, in die Falle getappt! Lies die Aufgabe noch einmal.','oops');
+    }
+  };
+}
+
+function phaseTap(st){
+  const t=st.t,B=$('#phaseB'),paras=parse(t.sent);
+  B.innerHTML=`<p class="step">Tippe im Satz die passenden Wörter an.</p>
+    <div class="task sentence" id="sent">${wordsHTML(paras,true)}</div>
+    <div class="actions"><span class="count" id="cnt2">Noch nichts angetippt.</span><button class="btn primary" id="go" disabled>Prüfen</button></div>
+    <div class="note" id="note" hidden></div>`;
+  const box=$('#sent'),go=$('#go');
+  bindWords(box,()=>{const n=$$('.w.on',box).length;$('#cnt2').textContent=n?`${n} ${plural(n,'Wort','Wörter')} angetippt`:'Noch nichts angetippt.';go.disabled=!n;$('#note').hidden=true});
+  go.onclick=()=>{
+    if(st.done)return;
+    st.tries++;
+    let wrong=0,miss=0;
+    paras.flat().forEach(tk=>{const n=box.querySelector(`.w[data-i="${tk.i}"]`),on=n.classList.contains('on');if(on&&!tk.key)wrong++;if(!on&&tk.key)miss++});
+    const finish=res=>{
+      paras.flat().forEach(tk=>{
+        const n=box.querySelector(`.w[data-i="${tk.i}"]`),on=n.classList.contains('on');
+        if(tk.key&&on)n.classList.add('hit');
+        else if(tk.key&&!on)n.classList.add('miss');
+        else if(on)n.classList.add('bad');
+      });
+      box.classList.add('locked');go.disabled=true;end(st,res);
+    };
+    if(!wrong&&!miss){award(st,st.tries===1?3:1);finish(st.tries===1?'ok':'mid');return}
+    if(st.tries>=2){finish('bad');return}
+    const parts=[];
+    if(wrong)parts.push(`${wrong} ${plural(wrong,'Wort passt','Wörter passen')} nicht zur Aufgabe.`);
+    if(miss)parts.push(`Es ${plural(miss,'fehlt noch ein Wort','fehlen noch Wörter')}.`);
+    noteShow(parts.join(' ')+' Lies die Aufgabe oben noch einmal genau.');
+    say('Fast! Lies die Aufgabe noch einmal. Welches Wort hast du überlesen?','oops');
+  };
+}
+
+function phaseOrder(st){
+  const t=st.t,B=$('#phaseB');let seq=[];
+  const flat=t.sol.flat();
+  B.innerHTML=`<p class="step">Tippe die Dinge an. Die Zahlen zeigen deine Reihenfolge.</p>
+    <div class="scene" id="scene">${t.items.map((it,i)=>`<button class="tile${/^\d+$/.test(it.t)?' num':''}" data-i="${i}" aria-pressed="false" aria-label="${esc(it.l||it.t)}">${esc(it.t)}<span class="bdg" hidden></span></button>`).join('')}</div>
+    <div class="actions"><button class="btn" id="reset">Neu anfangen</button><button class="btn primary" id="go" disabled>Fertig</button></div>
+    <div class="note" id="note" hidden></div>`;
+  const tiles=$$('.tile',B),go=$('#go');
+  const refresh=()=>{
+    tiles.forEach(b=>{
+      const k=seq.indexOf(+b.dataset.i),bd=$('.bdg',b);
+      b.classList.toggle('sel',k>-1);bd.hidden=k<0;bd.textContent=k+1;b.setAttribute('aria-pressed',k>-1?'true':'false');
+    });
+    go.disabled=!seq.length;$('#note').hidden=true;
+  };
+  tiles.forEach(b=>b.onclick=()=>{if(st.done)return;const i=+b.dataset.i,k=seq.indexOf(i);if(k>-1)seq.splice(k,1);else seq.push(i);refresh()});
+  $('#reset').onclick=()=>{if(st.done)return;seq=[];refresh()};
+  const isRight=()=>{
+    if(seq.length!==flat.length)return false;
+    let pos=0;
+    for(const g of t.sol){
+      const part=seq.slice(pos,pos+g.length);pos+=g.length;
+      if(part.length!==g.length||!part.every(i=>g.includes(i)))return false;
+    }
+    return true;
+  };
+  const lockAll=()=>{tiles.forEach(b=>b.disabled=true);go.disabled=true;$('#reset').disabled=true};
+  go.onclick=()=>{
+    if(st.done)return;
+    st.tries++;
+    if(isRight()){
+      tiles.forEach(b=>{if(seq.includes(+b.dataset.i))b.classList.add('right')});
+      lockAll();award(st,st.tries===1?3:1);end(st,st.tries===1?'ok':'mid');return;
+    }
+    if(st.tries>=2){
+      tiles.forEach(b=>{
+        const i=+b.dataset.i,bd=$('.bdg',b);
+        if(flat.includes(i)){b.classList.remove('sel');b.classList.add('right');bd.hidden=false;bd.textContent=flat.indexOf(i)+1}
+        else if(seq.includes(i)){b.classList.remove('sel');b.classList.add('wrong');bd.hidden=true}
+        else bd.hidden=true;
+      });
+      lockAll();end(st,'bad');return;
+    }
+    const wrong=seq.filter(i=>!flat.includes(i)).length,miss=flat.filter(i=>!seq.includes(i)).length;
+    let m;
+    if(!wrong&&!miss)m='Die richtigen Dinge sind dabei, aber die Reihenfolge stimmt noch nicht. Lies die Aufgabe noch einmal.';
+    else{
+      const parts=[];
+      if(wrong)parts.push(`${wrong} ${plural(wrong,'angetipptes Ding passt','angetippte Dinge passen')} nicht zur Aufgabe.`);
+      if(miss)parts.push(`Es ${plural(miss,'fehlt noch eins','fehlen noch welche')}.`);
+      m=parts.join(' ')+' Lies die Aufgabe oben noch einmal genau.';
+    }
+    noteShow(m);say('Fast! Lies die Aufgabe noch einmal Wort für Wort.','oops');
+  };
+}
+
+function phaseGrid(st){
+  const t=st.t,B=$('#phaseB');let sel=null;
+  const cells=[];
+  for(let r=0;r<t.rows;r++)for(let c=0;c<t.cols;c++){
+    let content='';
+    if(c===t.start[0]&&r===t.start[1])content=t.startEmoji;
+    const it=t.items.find(x=>x.c===c&&x.r===r);if(it)content=it.t;
+    cells.push(`<button class="cell" data-c="${c}" data-r="${r}" aria-pressed="false" aria-label="Reihe ${r+1}, Spalte ${c+1}">${content?`<span>${content}</span>`:''}</button>`);
+  }
+  B.innerHTML=`<p class="step">Folge dem Weg mit dem Finger. Tippe das Zielfeld an.</p>
+    <div class="grid" id="grid" style="--cols:${t.cols}">${cells.join('')}</div>
+    <div class="actions"><span class="count">Das Startfeld zeigt die Figur.</span><button class="btn primary" id="go" disabled>Zielfeld prüfen</button></div>
+    <div class="note" id="note" hidden></div>`;
+  const grid=$('#grid'),go=$('#go');
+  const cellAt=(c,r)=>grid.querySelector(`.cell[data-c="${c}"][data-r="${r}"]`);
+  grid.addEventListener('click',e=>{
+    const b=e.target.closest('.cell');if(!b||b.disabled||st.done)return;
+    $$('.cell',grid).forEach(x=>{x.classList.remove('sel');x.setAttribute('aria-pressed','false')});
+    b.classList.add('sel');b.setAttribute('aria-pressed','true');sel=[+b.dataset.c,+b.dataset.r];
+    go.disabled=false;$('#note').hidden=true;
+  });
+  go.onclick=()=>{
+    if(st.done||!sel)return;
+    st.tries++;
+    const lock=()=>{$$('.cell',grid).forEach(x=>x.disabled=true);go.disabled=true};
+    if(sel[0]===t.ans[0]&&sel[1]===t.ans[1]){
+      cellAt(sel[0],sel[1]).classList.remove('sel');cellAt(sel[0],sel[1]).classList.add('right');
+      lock();award(st,st.tries===1?3:1);end(st,st.tries===1?'ok':'mid');return;
+    }
+    if(st.tries>=2){
+      const w=cellAt(sel[0],sel[1]);w.classList.remove('sel');w.classList.add('wrong');
+      t.path.forEach(p=>cellAt(p[0],p[1]).classList.add('trail'));
+      cellAt(t.ans[0],t.ans[1]).classList.add('right');
+      lock();end(st,'bad');return;
+    }
+    noteShow('Das ist nicht das Zielfeld. Zähl noch einmal, Schritt für Schritt. Hast du jede Angabe im Text beachtet?');
+    say('Fast! Geh den Weg mit dem Finger ab. Jede Angabe ist ein Schritt.','oops');
+    const w=cellAt(sel[0],sel[1]);w.classList.remove('sel');w.setAttribute('aria-pressed','false');sel=null;go.disabled=true;
+  };
+}
+
+/* ---------- Auswertung eines Falls ---------- */
+function end(st,res){
+  if(st.done&&$('#fb').innerHTML)return;
+  st.done=true;
+  showKeys(st);
+  const t=st.t,R=RULES[t.rule];
+  const isNew=!S.rules[t.rule];
+  const rs=S.rules[t.rule]||(S.rules[t.rule]={ok:0,fail:0});
+  if(res==='ok')rs.ok++;else{rs.fail++;if(!round.fails.includes(t.rule))round.fails.push(t.rule)}
+  S.seen[t.id]=1;
+  let goal=false;
+  if(res!=='bad'){goal=addRight();if(goal)round.tore=(round.tore||0)+1}
+  persist();updTor(goal);
+  round.results.push(res);
+  $$('#phaseB .actions').forEach(a=>{a.hidden=true});
+  const pip=$$('.pip')[round.i];if(pip)pip.className='pip '+res;
+  const last=round.i>=round.tasks.length-1;
+  const head=res==='ok'?pick(['Richtig!','Volltreffer!','Genau gelesen!']):res==='mid'?'Geschafft, im zweiten Anlauf!':'Diesmal hat die Falle gewonnen.';
+  const fb=$('#fb');fb.hidden=false;
+  fb.innerHTML=`<div class="fb ${res}">
+    <h3>${head}</h3>
+    <p class="why">${esc(t.why)}</p>
+    <div class="rule ${isNew?'fresh':''}"><span class="chip cat">${isNew?'Neu im Notizbuch':'Aus dem Notizbuch'}</span><h4>${R.t}</h4><p>${esc(R.x)}</p><span class="ex">Zum Beispiel: ${exHTML(R.ex)}</span></div>
+    ${goal?goalHTML():''}
+    <p class="ptsline">${st.pts?`+${st.pts} ${plural(st.pts,'Punkt','Punkte')} in diesem Fall`:'Keine Punkte in diesem Fall. Beim nächsten klappt es.'}</p>
+    <div class="actions"><span></span><button class="btn primary" id="next">${last?'Zur Auswertung':'Nächster Fall'}</button></div>
+  </div>`;
+  $('#next').onclick=()=>{if(last)showSummary();else{round.i++;showTask()}};
+  if(res==='ok'){say(pick([`Genau gelesen, genau gelöst!`,`Volltreffer, Agent ${esc(S.name)}!`,`Die Falle hat bei dir keine Chance.`,`So macht man das!`]),'happy');confetti(24)}
+  else if(res==='mid')say(`Geschafft! Beim zweiten Mal hast du genauer gelesen.`,'happy');
+  else say(`Die Falle war gut versteckt. Lies die Erklärung, dann erkennst du sie beim nächsten Mal.`,'think');
+  if(goal){say(`TOOOR! Weiter so, Agent ${esc(S.name)}!`,'happy');confetti(90)}
+  fb.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+  const nb=$('#next');if(nb)nb.focus({preventScroll:true});
+}
+
+/* ============================== AUSWERTUNG ============================== */
+function showSummary(){
+  window.scrollTo({top:0});
+  S.rounds=(S.rounds||0)+1;persist();
+  const r=round,total=r.tasks.length,ok=r.results.filter(x=>x==='ok').length;
+  const rankUp=rankOf(S.pts)>r.startRank;
+  let head,mood,line;
+  if(ok>=total-1){head='Meisterdetektiv!';mood='happy';line='Du liest wie ein Profi. Kaum eine Falle kommt an dir vorbei.'}
+  else if(ok>=Math.ceil(total/2)){head='Starke Arbeit!';mood='happy';line='Mehr als die Hälfte hast du auf Anhieb gelöst. Die restlichen Fallen kennst du jetzt.'}
+  else{head='Die Fallen waren gemein.';mood='think';line='Genau dafür ist das Training da. Die Regeln im Notizbuch helfen dir beim nächsten Mal.'}
+  app.innerHTML=`<div class="wrap sum">
+   <div class="sum-top"><div class="lupo" id="lupo">${lupo(mood)}</div><div><h1>${head}</h1><p class="lede">${line}</p></div></div>
+   ${rankUp?`<div class="rankup" role="status">Neuer Rang: ${RANKS[rankOf(S.pts)][1]}!</div>`:''}
+   <div class="stats">
+     <div class="stat"><b>${r.pts}</b><span>Punkte in diesem Auftrag</span></div>
+     <div class="stat"><b>${ok} von ${total}</b><span>auf Anhieb richtig</span></div>
+     <div class="stat"><b>⚽ ${torN()}</b><span>${r.tore?`${r.tore} ${plural(r.tore,'Tor','Tore')} in diesem Auftrag`:`Noch ${toNext()} richtige bis zum nächsten Tor`}</span></div>
+   </div>
+   ${r.fails.length?`<section class="card"><div class="sec-h"><h2>Hier haben dich Fallen erwischt</h2></div><ul class="traplist">${r.fails.map(id=>`<li><b>${RULES[id].t}</b><br><span class="ex">${esc(RULES[id].x)}</span></li>`).join('')}</ul></section>`:`<section class="card"><h2>Keine einzige Falle hat dich erwischt.</h2></section>`}
+   <div class="cta"><button class="btn primary" id="again">Nächster Auftrag</button><button class="btn" id="book">Notizbuch</button><button class="btn" id="home">Zentrale</button></div>
+  </div>`;
+  if(ok>=Math.ceil(total/2)||rankUp)confetti(rankUp?70:40);
+  $('#again').onclick=()=>startRound(r.cat);
+  $('#book').onclick=showBook;
+  $('#home').onclick=showHome;
+}
+
+/* ============================== NOTIZBUCH ============================== */
+function showBook(){
+  window.scrollTo({top:0});
+  const ids=Object.keys(RULES),unlocked=ids.filter(id=>S.rules[id]);
+  const stats=unlocked.map(id=>{const s=S.rules[id],n=s.ok+s.fail;return{id,n,fail:s.fail,rate:n?s.fail/n:0}}).filter(x=>x.fail>0).sort((a,b)=>b.rate-a.rate||b.fail-a.fail).slice(0,4);
+  app.innerHTML=`<div class="wrap page">
+   <div class="topbar"><button class="btn small" id="back">Zentrale</button><div class="pips"></div><div class="chip-pts">★ ${S.pts}</div>${torChip()}</div>
+   <header><p class="eyebrow">Geheimes Wissen</p><h1 style="font-size:clamp(2.2rem,7vw,3.6rem)">Detektiv-<span class="mk">Notizbuch</span></h1>
+     <p class="lede" style="margin-top:8px">${unlocked.length} von ${ids.length} Regeln gesammelt. Jede neue Regel schaltest du frei, indem du einen Fall dazu löst.</p></header>
+   <section class="card" aria-labelledby="h-plan"><div class="sec-h"><h2 id="h-plan">Hier lohnt sich Üben</h2></div>
+     ${stats.length?`<ul class="plan">${stats.map(x=>`<li><span><b>${RULES[x.id].t}</b><br><span class="ex" style="color:var(--muted);font-size:.98rem">${x.n-x.fail} von ${x.n} auf Anhieb richtig</span></span><span class="barw" aria-hidden="true"><i style="width:${Math.round(x.rate*100)}%"></i></span></li>`).join('')}</ul>`:`<p>Noch keine Stolperstellen. Spiel ein paar Fälle, dann siehst du hier, wo du besonders aufpassen musst.</p>`}
+   </section>
+   <section aria-labelledby="h-rules"><div class="sec-h"><h2 id="h-rules">Deine Regeln</h2></div>
+     <div class="book">${ids.map(id=>{
+       const R=RULES[id],s=S.rules[id];
+       return s?`<article class="rcard"><span class="rec">${s.ok} von ${s.ok+s.fail} auf Anhieb</span><h3>${R.t}</h3><p>${esc(R.x)}</p><span class="ex">Zum Beispiel: ${exHTML(R.ex)}</span></article>`
+              :`<article class="rcard locked"><span class="rec">Noch geheim</span><h3>? ? ?</h3><p>Löse einen Fall mit diesem Trick, dann steht die Regel hier.</p></article>`;
+     }).join('')}</div>
+   </section>
+   <details class="parents"><summary>Für Mama und Papa</summary>
+     <ul>
+       <li>Ein Auftrag dauert etwa 10 Minuten. Es gibt keine Uhr, denn das Spiel belohnt Genauigkeit und nicht Tempo.</li>
+       <li>Die Aufgaben sind so gebaut, dass die naheliegende Antwort oft falsch ist. ${esc(S.name)} merkt nur dann, dass etwas nicht stimmt, wenn er den Text wirklich ganz liest.</li>
+       <li>Jede falsche Antwort wird erklärt: Welches Wort war die Falle? Lass dir das nach dem Fall kurz in eigenen Worten erzählen.</li>
+       <li>Unter „Hier lohnt sich Üben“ steht, bei welchen Aufgabenwörtern (nicht, nur, zuerst, Einheiten …) die meisten Fehler passieren.</li>
+       <li>Tor-Regel: Auf „Leicht“ brauchen wir 30 richtige Antworten für ein Tor, auf „Normal“ 20 und auf „Knifflig“ nur 10. So lohnt es sich, die schweren Aufgaben zu probieren. Stufen lassen sich mischen (eine leichte Antwort zählt 1/30 Tor, eine normale 1/20, eine knifflige 1/10). Stand: ${torN()} ${plural(torN(),'Tor','Tore')} bei ${S.right||0} richtigen Antworten. Zählen tun die Aufträge und das Mathe-Babo, auch die Antworten im zweiten Anlauf.</li>
+       <li>Die Stufen (leicht, normal, knifflig) wählt man in der Zentrale. Auf „Leicht“ gibt es bei jedem Fall einen Tipp.</li>
+       <li>Das Mathe-Babo ist reines Kopfrechnen mit großen Zahlen ohne Leseaufgabe, so wie die Übungsblätter aus der Schule. Es hat keine Uhr und kein Ende.</li>
+       <li>${BR?'Der Fortschritt liegt in der Torjäger-App und ist auf allen Geräten der Familie gleich. „Fortschritt löschen“ setzt Punkte, Regeln und gelöste Fälle zurück, der Zähler für die Tore läuft weiter.':'Der Fortschritt wird nur in diesem Browser auf diesem Gerät gespeichert.'}</li>
+     </ul>
+     <p style="margin-top:12px"><button class="btn small" id="reset">Fortschritt löschen</button></p>
+   </details>
+  </div>`;
+  $('#back').onclick=showHome;
+  let armed=false;
+  $('#reset').onclick=e=>{
+    if(!armed){armed=true;e.target.textContent='Wirklich alles löschen? Nochmal tippen.';return}
+    const keep=[S.right,S.units];S=fresh(S.name,S.level);if(BR){S.right=keep[0];S.units=keep[1]}persist();showHome();   // in der App: gebuchte Tore hängen am Zähler, er läuft weiter
+  };
+}
+
+/* ============================== MATHE-BABO ============================== */
+const MM='−';
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const fmt=n=>n>=10000?String(n).replace(/(\d)(?=(\d{3})+$)/g,'$1.'):String(n);
+function genBabo(lv){
+  const fl=n=>Math.floor(n/1000);
+  for(let k=0;k<300;k++){
+    let a,b,op,kind;
+    if(lv==='leicht'){
+      kind=pick(['add','sub','ten']);
+      if(kind==='add'){a=100*ri(10,89);b=100*ri(1,9);op='+';if(fl(a+b)!==fl(a))continue}
+      else if(kind==='sub'){a=100*ri(10,99);b=100*ri(1,9);op='-';if(fl(a-b)!==fl(a))continue}
+      else{a=10000;b=100*ri(1,9);op='-'}
+    }else if(lv==='knifflig'){
+      kind=pick(['subSmall','tenSmall','addOdd','subOdd']);
+      if(kind==='subSmall'){const r=ri(1,8);a=1000*ri(2,9)+r;b=ri(r+1,9);op='-'}
+      else if(kind==='tenSmall'){a=pick([10000,1000*ri(2,9)]);b=ri(2,9);op='-'}
+      else if(kind==='addOdd'){a=100*ri(10,89);b=100*ri(1,9)+ri(1,9);op='+'}
+      else{a=100*ri(20,99);b=100*ri(1,9)+ri(1,9);op='-'}
+    }else{
+      kind=pick(['addX','addBig','addTens','subBig','subBorrow']);
+      if(kind==='addX'){a=100*ri(10,89);b=100*ri(1,9);op='+';if(fl(a+b)===fl(a))continue}
+      else if(kind==='addBig'){a=100*ri(10,80);b=100*ri(10,30);op='+'}
+      else if(kind==='addTens'){a=100*ri(5,80);b=10*ri(11,99);op='+';if(b%100===0)continue}
+      else if(kind==='subBig'){a=100*ri(25,99);b=100*ri(10,25);op='-';if(a-b<1000)continue}
+      else if(Math.random()<.5){a=1000*ri(2,10);b=10*ri(1,9);op='-'}
+      else{a=10000;b=100*ri(11,45);op='-'}
+    }
+    const ans=op==='+'?a+b:a-b;
+    if(ans<0||ans>10000)continue;
+    return{a,b,op,kind,ans,key:a+op+b};
+  }
+  return{a:6700,b:500,op:'+',kind:'add',ans:7200,key:'6700+500'};
+}
+function whyBabo(q){
+  const{a,b,op,ans,kind}=q,sg=op==='+'?'+':MM,inv=op==='+'?MM:'+';
+  let s;
+  if(kind==='subSmall'){const r=a%1000;s=`Geh erst bis zur vollen Tausendermarke: ${fmt(a)} ${MM} ${r} = ${fmt(a-r)}. Dann noch ${b-r} weg: ${fmt(a-r)} ${MM} ${b-r} = ${fmt(ans)}.`}
+  else if(b%100===0)s=`${a/100} Hunderter ${sg} ${b/100} Hunderter = ${ans/100} Hunderter. Das sind ${fmt(ans)}.`;
+  else if(b<100)s=`Geh erst um 100 zurück: ${fmt(a)} ${MM} 100 = ${fmt(a-100)}. Dann kommen ${100-b} wieder dazu: ${fmt(a-100)} + ${100-b} = ${fmt(ans)}.`;
+  else{const bh=Math.floor(b/100)*100,rest=b-bh,mid=op==='+'?a+bh:a-bh;s=`Erst ${fmt(a)} ${sg} ${bh} = ${fmt(mid)}. Dann ${fmt(mid)} ${sg} ${rest} = ${fmt(ans)}.`}
+  return s+` Probe: ${fmt(ans)} ${inv} ${b} = ${fmt(a)}.`;
+}
+function trapBabo(q,g){
+  const ad=Math.abs(g-q.ans);
+  if(q.op==='-'&&g===q.a+q.b)return 'Du hast plus gerechnet. Zwischen den Zahlen steht aber ein Minus.';
+  if(q.op==='+'&&g===q.a-q.b)return 'Du hast minus gerechnet. Zwischen den Zahlen steht ein Plus.';
+  if(ad%1000===0)return 'Die Tausenderstelle ist verrutscht. Achte besonders auf die Tausendermarke.';
+  if(ad%100===0)return `Bei den Hundertern bist du um ${ad/100} daneben. Rechne die Hunderter noch einmal einzeln.`;
+  if(ad%10===0)return 'Bei den Zehnern ist etwas verrutscht. Rechne Hunderter, Zehner und Einer getrennt.';
+  return 'Die Einer stimmen nicht ganz. Mach die Probe mit der Gegenrechnung.';
+}
+let babo=null,lastQ='';
+function showBabo(){round=null;babo={ok:0,n:0};baboNext()}
+function baboNext(){
+  window.scrollTo({top:0});
+  let q;for(let i=0;i<30;i++){q=genBabo(S.level);if(q.key!==lastQ)break}
+  lastQ=q.key;
+  const st={q,tries:0,done:false};
+  app.innerHTML=`<div class="wrap">
+  <div class="topbar">
+    <button class="btn small" id="exit">Zentrale</button>
+    <div class="pips"><span class="chip cat">Bonus</span><span class="chip">Stufe ${lvName()}</span></div>
+    ${torChip()}
+  </div>
+  <div class="stage">
+    <aside class="coach"><div class="lupo" id="lupo"></div><div class="bubble" id="say" role="status" aria-live="polite"></div></aside>
+    <section class="board"><article class="paper">
+      <div class="chips"><span class="chip cat">Mathe-Babo</span><span class="chip">Kopfrechnen</span></div>
+      <p class="step">Rechne im Kopf. Achte auf das Rechenzeichen. Schreibe nur das Ergebnis.</p>
+      <div class="babo-q" id="bq">${fmt(q.a)} ${q.op==='+'?'+':MM} ${fmt(q.b)} = ?</div>
+      <form class="babo-in" id="bf" autocomplete="off">
+        <label class="sr" for="ans">Ergebnis</label>
+        <input id="ans" type="text" inputmode="numeric" pattern="[0-9.]*" enterkeyhint="done" autocomplete="off">
+        <button class="btn primary" id="go" type="submit">Prüfen</button>
+      </form>
+      <span class="count" id="cnt">In dieser Runde: ${babo.ok} von ${babo.n} richtig</span>
+      <div class="note" id="note" hidden></div>
+      <div id="fb" hidden></div>
+    </article></section>
+  </div></div>`;
+  $('#exit').onclick=showHome;
+  const inp=$('#ans');
+  say(S.level==='leicht'?'Tipp: Rechne in Hundertern. Die Nullen am Ende lässt du erst einmal weg.':pick(['Kopfrechnen! Nimm dir Zeit, hier gibt es keine Uhr.','Lies das Rechenzeichen genau. Dann rechne.','Hunderter, Zehner, Einer: Rechne Schritt für Schritt.']),'think');
+  inp.focus({preventScroll:true});
+  const finish=(ok,g)=>{
+    st.done=true;babo.n++;inp.disabled=true;$('#go').disabled=true;$('#note').hidden=true;
+    let goal=false;
+    if(ok){babo.ok++;S.babo.ok=(S.babo.ok||0)+1;goal=addRight()}else{S.babo.fail=(S.babo.fail||0)+1;persist()}
+    updTor(goal);
+    $('#cnt').textContent=`In dieser Runde: ${babo.ok} von ${babo.n} richtig`;
+    const head=ok?(st.tries===1?pick(['Richtig!','Volltreffer!','Sauber gerechnet!']):'Geschafft, im zweiten Anlauf!'):'Diesmal nicht.';
+    const fb=$('#fb');fb.hidden=false;
+    fb.innerHTML=`<div class="fb ${ok?(st.tries===1?'ok':'mid'):'bad'}">
+      <h3>${head}</h3>
+      ${ok?'':`<p class="why">Richtig ist ${fmt(q.ans)}.</p>`}
+      <p class="why">${esc(whyBabo(q))}</p>
+      ${goal?goalHTML():''}
+      <div class="actions"><span></span><button class="btn primary" id="next">Nächste Aufgabe</button></div>
+    </div>`;
+    $('#next').onclick=baboNext;
+    if(goal){say(`TOOOR! Weiter so, Agent ${esc(S.name)}!`,'happy');confetti(90)}
+    else if(ok){say(st.tries===1?'Genau gerechnet!':'Beim zweiten Mal hat es geklappt.','happy');if(st.tries===1)confetti(14)}
+    else say('Schau dir den Rechenweg an. Dann klappt es beim nächsten Mal.','think');
+    fb.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+    $('#next').focus({preventScroll:true});
+  };
+  $('#bf').onsubmit=e=>{
+    e.preventDefault();if(st.done)return;
+    const raw=inp.value.replace(/[.\s]/g,'');
+    if(!/^\d+$/.test(raw)){noteShow('Schreibe nur Ziffern auf, zum Beispiel 7200.');return}
+    const g=parseInt(raw,10);st.tries++;
+    if(g===q.ans)finish(true,g);
+    else if(st.tries>=2)finish(false,g);
+    else{noteShow(trapBabo(q,g)+' Versuch es noch einmal.');say('Hoppla! Prüfe das Rechenzeichen und die Stellen.','oops');inp.select()}
+  };
+  inp.addEventListener('input',()=>{$('#note').hidden=true});
+}
+
+showHome();
+})();
+</script>

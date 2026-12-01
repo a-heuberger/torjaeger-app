@@ -264,6 +264,87 @@ async function enter(page, name) {          // Einlauf durchspielen
   ok('K Tab-Leiste reicht bis zum unteren Rand', near(g.tabsBottom, g.vh), 'unten ' + g.tabsBottom.toFixed(1) + ' von ' + g.vh);
   await ctx8.close();
 
+  // ---- L) Lupen-Agentur: Lernspiel im iframe, je 20 richtige Antworten 1 Tor, nie doppelt, Rot: wartet bis morgen ----
+  const lupenFrame = async pg => waitFor(async () => { const f = pg.frames().find(x => /lupen\.html/.test(x.url())); if (!f) return null; try { return (await f.$('.agent h2')) ? f : null; } catch (e) { return null; } }, 10000);
+  async function baboAnswer(fr, wrongFirst) {        // Mathe-Babo: Aufgabe lesen, (erst falsch,) dann richtig antworten
+    const q = (await fr.textContent('#bq')).replace(/\./g, '');
+    const m = /(\d+)\s*([+−])\s*(\d+)/.exec(q), ans = m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3];
+    if (wrongFirst) { await fr.fill('#ans', String(ans + 1)); await fr.click('#go'); await fr.waitForSelector('#note:not([hidden])'); }
+    await fr.fill('#ans', String(ans)); await fr.click('#go'); await fr.waitForSelector('#next');
+    return fr.evaluate(() => !!document.querySelector('#fb .goal'));
+  }
+  async function baboRun(fr, n, wrongAt) { let goals = 0; for (let i = 1; i <= n; i++) { if (await fr.$('#next')) await fr.click('#next'); if (await baboAnswer(fr, i === wrongAt)) goals++; } return goals; }
+  const toFs = v => v === null ? { nullValue: null } : typeof v === 'string' ? { stringValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(toFs) } } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toFs(x)])) } };
+  const putDoc = (rel, obj) => fetch(DOCS + '/families/' + CODE + '/' + rel, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ fields: toFs(obj).mapValue.fields }) });
+  const totalOf = hh => hh.txt('.chip:not(.fire):not(.lockbtn) b').then(Number);
+
+  await dev1.click('.tab[data-tab="today"]'); await h.wait(500);
+  const total0 = await totalOf(h), play0 = JSON.stringify(await getDoc('cfg/play'));
+  ok('L Heute: Karte „Lupen-Agentur“ (0 Lupen-Tore, ohne Uhr)', await h.cnt('.lupen-card') === 1 && (await h.txt('.lupen-card .lc-cnt')) === '0' && /ohne Uhr/.test(await dev1.evaluate(() => document.querySelector('.lupen-card').previousElementSibling.textContent)));
+  await dev1.click('[data-act="lupen-open"]');
+  let fr = await lupenFrame(dev1);
+  ok('L Spiel öffnet im Vollbild mit Zurück-Knopf', !!fr && await h.cnt('.lupen-ov [data-act="lupen-close"]') === 1);
+  ok('L Agentenname kommt aus der App (Ben), dunkles Aussehen der App', /Agent Ben/.test(await fr.textContent('.agent h2')) && await fr.evaluate(() => document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(21, 34, 30)'));
+  const lfonts = await fr.evaluate(async () => { await Promise.all(['700 20px "Baloo 2"', '400 16px "Atkinson Hyperlegible"', '600 20px Caveat'].map(f => document.fonts.load(f))); return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')); });
+  ok('L Schriften des Spiels kommen lokal aus fonts/ (Baloo 2, Atkinson Hyperlegible, Caveat)', ['Baloo 2', 'Atkinson Hyperlegible', 'Caveat'].every(x => lfonts.includes(x)), lfonts.join(', '));
+  ok('L Stile des Spiels verändern die App nicht (Hintergrund und Schrift der App wie vorher)', await dev1.evaluate(() => getComputedStyle(document.body).backgroundColor === 'rgb(6, 17, 11)' && /Barlow/.test(getComputedStyle(document.body).fontFamily)));
+  await fr.click('#babo');
+  let goals = await baboRun(fr, 19);
+  ok('L 19 richtige: noch kein Tor, nichts gebucht', goals === 0 && (await listDocs('lupentore')).length === 0);
+  goals = await baboRun(fr, 1, 1);
+  ok('L 20. richtige auf „normal“ (im zweiten Anlauf): Spiel zeigt TOOOR', goals === 1);
+  let lt = await waitFor(async () => { const d = await listDocs('lupentore'); return d.length ? d : null; }, 8000);
+  ok('L Tor 1 liegt als lupentore/1 mit Datum in Firestore', !!lt && lt.length === 1 && lt[0].id === '1' && lt[0].data.ds === '2026-10-30' && lt[0].data.n === 1, JSON.stringify(lt));
+  const lc = await waitFor(async () => { const d = await getDoc('cfg/lupen'); return d && d.right === 20 ? d : null; }, 8000);
+  ok('L Spielstand (Stufe normal: 20 richtige = 60 Einheiten, Name, Babo) liegt im geteilten Speicher cfg/lupen', !!lc && lc.name === 'Ben' && lc.level === 'normal' && lc.units === 60 && lc.babo.ok === 20, JSON.stringify(lc && { right: lc.right, units: lc.units, babo: lc.babo }));
+  ok('L Spielzeit der Minispiele unberührt (cfg/play gleich)', JSON.stringify(await getDoc('cfg/play')) === play0);
+  ok('L kein eigener Schlüssel ohne Präfix im localStorage', await dev1.evaluate(() => Object.keys(localStorage).every(k => !/lupen/.test(k) || k.startsWith('torj-'))));
+  await dev1.click('[data-act="lupen-close"]'); await h.wait(800);
+  ok('L zurück in der App: Spielstand 4:2, Gesamt +1, Eintrag „Lupen-Agentur“', (await h.digits()) === '4:2' && await totalOf(h) === total0 + 1 && /Lupen-Agentur/.test(await h.txt('.extras')), (await h.digits()) + ' / ' + await totalOf(h));
+  ok('L Karte zeigt 1 Lupen-Tor', (await h.txt('.lupen-card .lc-cnt')) === '1');
+  ok('L zweites Gerät sieht das Tor live (4:2)', !!(await waitFor(async () => (await h2.digits()) === '4:2', 8000)), await h2.digits());
+  await dev1.reload(); await dev2.reload(); await h.wait(3000);
+  ok('L nach Neuladen beider Geräte: weiterhin genau ein Lupen-Tor, Stand 4:2', (await listDocs('lupentore')).length === 1 && (await h.digits()) === '4:2' && (await h2.digits()) === '4:2');
+  await dev2.click('[data-act="lupen-open"]');
+  const fr2 = await lupenFrame(dev2);
+  ok('L zweites Gerät öffnet das Spiel mit demselben Stand (1 Tor)', !!fr2 && /1 Tor\b/.test(await fr2.textContent('.agent')));
+  await dev2.click('[data-act="lupen-close"]'); await h2.wait(300);
+
+  // Rote Karte am 20.11. (die Sperre nach Rot gilt ab RED_DAY_FROM, 14.11.2026): das nächste Lupen-Tor wartet, am 21.11. wird es gebucht.
+  // Die übrigen Geräte stehen noch auf dem 30.10. (ohne Rot) und würden es sonst dort buchen: schließen.
+  for (const c of [ctx2, ctx3, ctx4, ctx5, ctx6, ctx7]) await c.close();
+  await putDoc('days/2026-11-20', { ev: [{ k: 'r', id: 'rtest', ts: 1 }] });
+  await dev1.clock.setFixedTime(new Date('2026-11-20T10:00:00')); await dev1.reload(); await h.wait(3000);
+  ok('L 20.11.: Rote Karte heute ist da', await h.cnt('.hflag[aria-label="Rote Karte heute"]') === 1);
+  await dev1.click('[data-act="lupen-open"]'); fr = await lupenFrame(dev1);
+  await fr.click('.segb[data-lv="knifflig"]');
+  ok('L Stufe „Knifflig“ sagt: 10 richtige für ein Tor', /10 richtige Antworten/.test(await fr.textContent('#lvd')));
+  await fr.click('#babo');
+  goals = await baboRun(fr, 9);
+  ok('L knifflig: 9 richtige noch kein Tor', goals === 0);
+  goals = await baboRun(fr, 1);
+  ok('L nach Rot: Spiel zählt weiter, 10. knifflige richtige = TOOOR im Spiel', goals === 1);
+  await dev1.click('[data-act="lupen-close"]'); await h.wait(1200);
+  ok('L nach Rot: kein Tor gebucht (weiterhin 1 Dokument), Karte sagt „wartet, ab morgen“', (await listDocs('lupentore')).length === 1 && /wartet.*Roten Karte.*ab morgen/.test(await h.txt('.lupen-card')), await h.txt('.lupen-card .lc-wait'));
+  ok('L Zähler (30 richtige, 120 Einheiten) liegt trotzdem gesichert in cfg/lupen', !!(await waitFor(async () => { const d = await getDoc('cfg/lupen'); return d && d.right === 30 && d.units === 120 && d.level === 'knifflig'; }, 8000)));
+  await dev1.clock.setFixedTime(new Date('2026-11-21T10:00:00')); await dev1.reload();
+  lt = await waitFor(async () => { const d = await listDocs('lupentore'); return d.length === 2 ? d : null; }, 10000);
+  ok('L am Folgetag (21.11.) wird das wartende Tor gebucht: lupentore/2 auf den 21.11.', !!lt && lt.find(x => x.id === '2').data.ds === '2026-11-21', JSON.stringify(lt && lt.map(x => x.id + ':' + x.data.ds)));
+  await h.wait(800);
+  ok('L Heute (21.11.) zeigt 1:0, Karte 2 Lupen-Tore, nichts wartet', (await h.digits()) === '1:0' && (await h.txt('.lupen-card .lc-cnt')) === '2' && await h.cnt('.lupen-card .lc-wait') === 0, await h.digits());
+  await dev1.reload(); await h.wait(2500);
+  ok('L nochmal neu geladen: weiterhin genau 2 Lupen-Tore', (await listDocs('lupentore')).length === 2);
+
+  // iPhone mit Dynamic Island: der Zurück-Knopf liegt unter der Statusleiste
+  const ctx9 = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const dev9 = await open(b, link(CODE).replace(BASEURL + '#', BASEURL + '?inset=1#'), { ctx: ctx9, settle: 2500 });
+  await dev9.click('[data-act="lupen-open"]'); await lupenFrame(dev9);
+  const lg = await dev9.evaluate(() => { const bar = document.querySelector('.lupen-bar').getBoundingClientRect(), f = document.querySelector('.lupen-frame').getBoundingClientRect(); return { barTop: bar.top, barBottom: bar.bottom, fTop: f.top, fBottom: f.bottom, vh: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+  ok('L iPhone: Leiste mit Zurück-Knopf beginnt unter der Statusleiste (' + INSET_TOP + ' px), Spiel darunter bis unten', Math.abs(lg.barTop - INSET_TOP) <= 0.6 && lg.fTop >= lg.barBottom - 0.6 && Math.abs(lg.fBottom - lg.vh) <= 0.6, JSON.stringify(lg));
+  const fr9 = await lupenFrame(dev9);
+  ok('L iPhone-Breite: Spiel ohne seitliches Scrollen', await fr9.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  await ctx9.close();
+
   console.log(errs.length ? 'FEHLER im Browser:\n' + errs.join('\n') : 'ok   keine unerwarteten Konsolenfehler (auch keine Verstöße gegen die Sicherheitsrichtlinie)');
   console.log(bad ? '\n' + bad + ' Prüfung(en) fehlgeschlagen' : '\nalle Prüfungen ok');
   await b.close(); server.close();

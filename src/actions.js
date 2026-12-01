@@ -40,6 +40,7 @@ function closeSheet() {
   const was = U.sheet;
   U.sheet = null; U.ob = null; U.ex = null; U.kx = null; document.body.classList.remove('noscroll');
   if (was === 'sheet-game') gameClosed();
+  if (was === 'lupen') lupenClosed();
 }
 ACT['sheet-close'] = () => { if (U.sheet === 'onboard') return; closeSheet(); };
 function confirmSheet(o, fn) {
@@ -501,6 +502,7 @@ function rulesHTML() {
     '<h3>Ziele</h3><p>Alle deine Tore zählen zusammen, abzüglich Minus. Bei den Erfolgen siehst du, was du bei welchem Stand bekommst und wie viele Tore noch fehlen. Beim letzten Ziel ist der große Fang an Land. Eine Belohnung, die du schon eingelöst hast, bleibt deine.</p>' +
     '<h3>Sticker</h3><p>Alle ' + c.packEvery + ' Tore gibt es eine Sticker-Tüte. Normale Sticker zählen 1 Punkt, seltene 2 und ultraseltene 5. Je ' + PTS_PER_TOR + ' Punkte ergeben 1 Tor.</p>' +
     '<h3>Minispiele</h3><p>Für jedes Tor bekommst du am nächsten Tag <b>1 Minute</b> für die Minispiele. Für jedes Tor des Gegners gibt es 1 Minute für die Bonusspiele <b>Endgegner</b> und <b>Meteoritenhagel</b>. Die sind am Anfang leicht und werden dann fast unschaffbar. Gespielt wird ab ' + PLAY_FROM_HOUR + ' Uhr. Was du an dem Tag nicht verspielst, verfällt. Bei Rot gibt es für die Tore des Tages keine Minuten.</p>' +
+    (window.__PWA__ ? '<h3>Lupen-Agentur</h3><p>In der Lupen-Agentur gibt es 1 Tor für <b>30 richtige Antworten auf Leicht, 20 auf Normal oder 10 auf Knifflig</b>. Stufen lassen sich mischen, auch Antworten im zweiten Anlauf zählen. Das Spiel hat keine Uhr und kostet keine Spielzeit. Nach einer Roten Karte wartet ein neues Lupen-Tor bis morgen, es geht nicht verloren.</p>' : '') +
     '<h3>Dein Konto</h3><p>Für gute Noten wird dir Geld gutgeschrieben. Abgezogen wird nur, wenn du dir etwas wünschst oder Geld ausgezahlt haben willst, mit deinem Ja. Nie als Strafe. Du siehst jederzeit, wie viel dir zusteht.</p>' +
     '<p>Wir haben dich lieb, egal wie das Spiel ausgeht.</p></div>' +
     '<button class="btn btn-ghost btn-block" data-act="sheet-close">Schließen</button>';
@@ -674,12 +676,15 @@ ACT['reset-ask'] = () => confirmSheet({ title: 'Alles zurücksetzen?', text: 'Al
 async function resetAll() {
   const ids = Object.keys(S.days);
   const kids = Object.keys(S.konto || {});
-  S.days = {}; S.konto = {}; S.cfg = defaultCfg(U.today); S.prog = normProg(); markChanged();
+  const lts = Object.keys(S.lupenT || {});
+  S.days = {}; S.konto = {}; S.cfg = defaultCfg(U.today); S.prog = normProg(); S.lupen = null; S.lupenT = {}; markChanged();
   U.unlocked = false; U.editTask = null; U.fish = 0; U.bars = {}; U.shots = []; U.celebQ = []; U.dayBanner = {}; U.hasCfg = false;
   try { localStorage.setItem('torj-fish', '0'); } catch (e) { /* nur Komfort */ }
   render();
   for (const id of ids) await flushKey('days/' + id);
   for (const id of kids) await flushKey('konto/' + id);
+  for (const id of lts) await flushKey('lupentore/' + id);
+  await flushKey('cfg/lupen');
   await flushKey('cfg/main'); await flushKey('cfg/progress');
   openOnboard();
 }
@@ -710,6 +715,7 @@ function tick() {
     const wasToday = U.date === U.today;
     U.today = t; if (wasToday) U.date = t;
     markChanged(); if (U.ready) render();
+    lupenSync();                                                         // ein wartendes Lupen-Tor (Rot gestern) zählt ab heute
   }
   const po = new Date().getHours() >= PLAY_FROM_HOUR;                  // um 14 Uhr gehen die Minispiele auf: Heute neu zeichnen
   if (U.playOpen !== undefined && po !== U.playOpen && U.ready && !U.sheet) render();
@@ -720,6 +726,47 @@ function afterLoad() {
   U.today = todayStr(); if (!S.days[U.date]) U.date = U.today;
   if (Store.migrated && !U.readonly && U.hasCfg) { Store.migrated = false; persist('cfg/main'); }     // Einstellungen aus älteren Fassungen einmal im neuen Format sichern
   if (!U.readonly && !U.hasCfg && !Store.noAccess) openOnboard();       // ohne Zugriff auf den gemeinsamen Stand wird nichts neu angelegt
+  lupenSync();
+}
+
+/* ---------- Lupen-Agentur (Lernspiel, lupen.html im iframe) ----------
+   Das Spiel holt sich über window.parent.__lupenBridge seinen Stand (cfg/lupen) und meldet jede Änderung zurück. Bei jedem neuen vollen Tor
+   (30/20/10 richtige Antworten je nach Stufe) ruft es window.lupenOnGoal auf, das bei uns goal() ist. Gebucht wird nie „ein Tor mehr“, sondern immer der Abgleich
+   verdiente Tore (aus dem Zähler) gegen vorhandene Dokumente lupentore/<n> (lupenBook in logic.js): Doppelt geht nicht. */
+function lupenSync() {
+  if (!U.ready || U.readonly || !U.hasCfg || Store.gate || Store.mode === 'boot' || (Store.cloud && !Store.lupenLive)) return 0;
+  const ds = U.today, b = snap(ds);
+  const got = lupenBook(S, ds, Date.now());
+  if (!got.length) return 0;
+  markChanged(); got.forEach(n => persist('lupentore/' + n));
+  U.lupenNew = (U.lupenNew || 0) + got.length;
+  if (U.sheet !== 'lupen') { render(); lupenBanner(); }
+  afterMutation(ds, b);
+  return got.length;
+}
+function lupenBanner() {
+  const n = U.lupenNew || 0; U.lupenNew = 0;
+  if (!n) return;
+  Snd.goal();
+  banner({ icon: ballSVG(34), title: n === 1 ? 'Lupen-Tor!' : n + ' Lupen-Tore!', sub: 'Für richtige Antworten in der Lupen-Agentur.', tone: 'lime', ms: 3600 });
+}
+const lupenBridge = {
+  load: () => { const s = normLupen(S.lupen); if (!s.name) s.name = String(S.cfg.name || 'Ben').slice(0, 14); return s; },
+  save: data => { if (U.readonly) return; S.lupen = mergeLupen(S.lupen, data); markChanged(); persist('cfg/lupen', 800); },
+  goal: () => { if (U.readonly) return; persist('cfg/lupen'); lupenSync(); },
+};
+ACT['lupen-open'] = () => {
+  const box = $('#lupen'); if (!box || U.sheet) return;
+  U.sheet = 'lupen'; U.lupenNew = 0; document.body.classList.add('noscroll');
+  box.innerHTML = '<div class="lupen-ov" role="dialog" aria-modal="true" aria-label="Lupen-Agentur"><div class="lupen-bar"><button class="btn btn-ghost btn-sm" data-act="lupen-close">' + IC.back + 'Zurück</button><b>Lupen-Agentur</b></div>' +
+    '<iframe class="lupen-frame" src="lupen.html" title="Lupen-Agentur"></iframe></div>';
+};
+ACT['lupen-close'] = () => { if (U.sheet === 'lupen') closeSheet(); };
+function lupenClosed() {
+  const box = $('#lupen'); if (box) box.innerHTML = '';
+  if (!U.readonly && S.lupen) persist('cfg/lupen');
+  lupenSync(); render(); lupenBanner();
+  if (lupenDue(S).length && lupenBlock(S, U.today) === 'red') toast('Dein Lupen-Tor wartet: Nach der Roten Karte zählt es ab morgen.');
 }
 
 /* ---------- Ereignisse ---------- */
@@ -792,6 +839,7 @@ function boot() {
     const f = localStorage.getItem('torj-fish'); if (f != null && !isNaN(+f)) U.fish = +f;
   } catch (e) { /* ohne Speicher geht es auch */ }
   Snd.setMuted(U.muted);
+  window.__lupenBridge = lupenBridge;
   FX.init(); bindEvents(); render();
   setInterval(tick, 20000);
   if (window.__PWA__ && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* ohne Offline-Hülle geht es auch */ });
